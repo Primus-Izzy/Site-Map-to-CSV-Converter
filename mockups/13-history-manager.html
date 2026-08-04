@@ -1,0 +1,332 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sitemap Converter, History Manager</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #F8F9FF; --surface: #FFFFFF; --surface2: #EEF2FF;
+    --primary: #6366F1; --primary-dark: #4F46E5; --primary-light: #E0E7FF;
+    --accent: #8B5CF6; --success: #22C55E; --warning: #F59E0B; --danger: #EF4444; --info: #3B82F6;
+    --ink: #1E1B4B; --ink2: #4338CA; --ink3: #6D28D9;
+    --border: #C7D2FE; --radius: 8px;
+  }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .topnav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 40px; height: 60px; display: flex; align-items: center; gap: 32px; position: sticky; top: 0; z-index: 100; box-shadow: 0 1px 8px rgba(99,102,241,0.08); }
+  .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+  .logo-icon { width: 32px; height: 32px; background: linear-gradient(135deg, var(--primary), var(--accent)); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .logo-text { font-size: 15px; font-weight: 700; color: var(--ink); }
+  .logo-text span { color: var(--primary); }
+  .nav-links { display: flex; gap: 4px; flex: 1; }
+  .nav-link { padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 500; color: #6B7280; text-decoration: none; transition: all 0.15s; }
+  .nav-link:hover { background: var(--surface2); color: var(--primary); }
+  .nav-link.active { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+  .btn { padding: 7px 16px; border-radius: var(--radius); font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-primary { background: var(--primary); color: white; box-shadow: 0 2px 8px rgba(99,102,241,0.3); }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--ink); }
+  .btn-outline:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+  .btn-danger { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.25); color: var(--danger); }
+  .page-wrapper { max-width: 1100px; margin: 0 auto; padding: 36px 40px; }
+  .page-header { margin-bottom: 28px; }
+  .page-title { font-size: 24px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+  .page-sub { font-size: 14px; color: #6B7280; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 280px; gap: 24px; }
+
+  /* STORAGE */
+  .storage-banner { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 16px 22px; margin-bottom: 24px; display: flex; align-items: center; gap: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .sb-icon { font-size: 28px; }
+  .sb-info { flex: 1; }
+  .sb-title { font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 6px; }
+  .sb-bar-bg { height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden; margin-bottom: 4px; }
+  .sb-bar-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--accent)); border-radius: 4px; }
+  .sb-sub { font-size: 12px; color: #6B7280; }
+
+  /* FILTERS */
+  .filter-bar { display: flex; gap: 10px; margin-bottom: 20px; align-items: center; }
+  .filter-select { background: white; border: 1px solid var(--border); color: var(--ink); padding: 7px 12px; border-radius: var(--radius); font-size: 13px; outline: none; cursor: pointer; }
+  .filter-select:focus { border-color: var(--primary); }
+  .search-input { background: white; border: 1px solid var(--border); color: var(--ink); padding: 7px 14px; border-radius: var(--radius); font-size: 13px; outline: none; flex: 1; transition: border-color 0.15s; }
+  .search-input:focus { border-color: var(--primary); }
+
+  /* HISTORY TABLE */
+  .history-card { background: white; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.06); margin-bottom: 24px; }
+  .hc-header { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--surface2); }
+  .hc-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+  .data-table { width: 100%; border-collapse: collapse; }
+  .data-table th { padding: 10px 14px; text-align: left; font-size: 11px; font-weight: 600; color: #6B7280; text-transform: uppercase; border-bottom: 1px solid var(--border); background: white; letter-spacing: 0.5px; }
+  .data-table td { padding: 12px 14px; border-bottom: 1px solid rgba(199,210,254,0.4); font-size: 13px; color: #374151; transition: background 0.12s; }
+  .data-table tr:hover td { background: rgba(99,102,241,0.03); }
+  .data-table tr:last-child td { border-bottom: none; }
+
+  .op-badge { font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 10px; }
+  .op-convert { background: var(--primary-light); color: var(--primary); border: 1px solid var(--border); }
+  .op-analyze { background: rgba(59,130,246,0.1); color: var(--info); border: 1px solid rgba(59,130,246,0.25); }
+  .op-compare { background: rgba(139,92,246,0.1); color: var(--accent); border: 1px solid rgba(139,92,246,0.25); }
+  .op-merge { background: rgba(34,197,94,0.1); color: var(--success); border: 1px solid rgba(34,197,94,0.25); }
+  .op-validate { background: rgba(245,158,11,0.1); color: var(--warning); border: 1px solid rgba(245,158,11,0.25); }
+  .op-generate { background: rgba(249,115,22,0.1); color: #F97316; border: 1px solid rgba(249,115,22,0.25); }
+
+  .status-ok { color: var(--success); font-size: 12px; font-weight: 600; }
+  .file-link { color: var(--primary); font-size: 12px; text-decoration: none; font-family: monospace; }
+  .file-link:hover { text-decoration: underline; }
+
+  /* SAVED SITEMAPS */
+  .saved-card { background: white; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .sc2-header { padding: 14px 18px; border-bottom: 1px solid var(--border); background: var(--surface2); display: flex; align-items: center; justify-content: space-between; }
+  .sc2-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+  .saved-item { padding: 12px 18px; border-bottom: 1px solid rgba(199,210,254,0.4); display: flex; align-items: center; gap: 10px; }
+  .saved-item:last-child { border-bottom: none; }
+  .saved-icon { font-size: 18px; }
+  .saved-name { font-size: 13px; font-weight: 600; color: var(--ink); flex: 1; }
+  .saved-url { font-size: 11px; color: #6B7280; font-family: monospace; }
+  .saved-time { font-size: 11px; color: #6B7280; }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <a class="logo" href="index.html">
+    <div class="logo-icon">🗺️</div>
+    <div class="logo-text">SiteMap<span>CSV</span></div>
+  </a>
+  <div class="nav-links">
+    <a class="nav-link" href="01-converter.html">Convert</a>
+    <a class="nav-link" href="02-analytics.html">Analytics</a>
+    <a class="nav-link" href="03-csv-to-xml.html">CSV → XML</a>
+    <a class="nav-link" href="04-compare.html">Compare</a>
+    <a class="nav-link" href="05-merger.html">Merge</a>
+    <a class="nav-link" href="06-bulk-processing.html">Bulk</a>
+    <a class="nav-link" href="07-scheduled-processing.html">Scheduled</a>
+    <a class="nav-link" href="08-url-validator.html">Validate URLs</a>
+    <a class="nav-link" href="12-sitemap-validator.html">Validate XML</a>
+    <a class="nav-link" href="09-google-submission.html">GSC</a>
+    <a class="nav-link" href="10-sitemap-generator.html">Generate</a>
+    <a class="nav-link" href="11-api-access.html">API</a>
+    <a class="nav-link active" href="13-history-manager.html">History</a>
+  </div>
+</nav>
+
+<div class="page-wrapper">
+  <div class="page-header">
+    <div class="page-title">🗂️ Processing History & Saved Files</div>
+    <div class="page-sub">Access all your past operations and download any previous output file.</div>
+  </div>
+
+  <!-- STORAGE BANNER -->
+  <div class="storage-banner">
+    <div class="sb-icon">💾</div>
+    <div class="sb-info">
+      <div class="sb-title">Storage Usage</div>
+      <div class="sb-bar-bg"><div class="sb-bar-fill" style="width:4.8%"></div></div>
+      <div class="sb-sub">24 MB used · 500 MB limit · Pro plan · Files kept for 90 days</div>
+    </div>
+    <button class="btn btn-danger" style="font-size:12px;">🗑 Clear Old History</button>
+    <button class="btn btn-outline" style="font-size:12px;">📥 Export History CSV</button>
+  </div>
+
+  <!-- FILTERS -->
+  <div class="filter-bar">
+    <input class="search-input" type="text" placeholder="Search by filename, URL, operation…">
+    <select class="filter-select">
+      <option>All Operations</option>
+      <option>Convert</option>
+      <option>Analyze</option>
+      <option>Compare</option>
+      <option>Merge</option>
+      <option>Validate</option>
+      <option>Generate</option>
+    </select>
+    <select class="filter-select">
+      <option>All Time</option>
+      <option>Today</option>
+      <option>This Week</option>
+      <option>This Month</option>
+    </select>
+    <select class="filter-select">
+      <option>All Status</option>
+      <option>Complete</option>
+      <option>Failed</option>
+    </select>
+  </div>
+
+  <div class="two-col">
+    <!-- HISTORY TABLE -->
+    <div>
+      <div class="history-card">
+        <div class="hc-header">
+          <div class="hc-title">Operation History (24 entries)</div>
+          <span style="font-size:12px;color:#6B7280;">Sorted by date ↓</span>
+        </div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Date & Time</th>
+              <th>Operation</th>
+              <th>Input</th>
+              <th>Output</th>
+              <th>URLs</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="font-size:12px;color:#6B7280;font-family:monospace;">May 21 · 09:14</td>
+              <td><span class="op-badge op-convert">Convert</span></td>
+              <td><a class="file-link" href="#">example-sitemap.xml</a></td>
+              <td><a class="file-link" href="#">example.csv</a></td>
+              <td style="font-family:monospace;font-size:12px;">3,847</td>
+              <td class="status-ok">✓ Complete</td>
+              <td><button class="btn btn-outline" style="font-size:10px;padding:3px 8px;">⬇</button></td>
+            </tr>
+            <tr>
+              <td style="font-size:12px;color:#6B7280;font-family:monospace;">May 21 · 08:47</td>
+              <td><span class="op-badge op-validate">Validate</span></td>
+              <td><a class="file-link" href="#">example-sitemap.xml</a></td>
+              <td><a class="file-link" href="#">validation-report.pdf</a></td>
+              <td style="font-family:monospace;font-size:12px;">3,847</td>
+              <td class="status-ok">✓ Complete</td>
+              <td><button class="btn btn-outline" style="font-size:10px;padding:3px 8px;">⬇</button></td>
+            </tr>
+            <tr>
+              <td style="font-size:12px;color:#6B7280;font-family:monospace;">May 20 · 15:22</td>
+              <td><span class="op-badge op-analyze">Analyze</span></td>
+              <td><a class="file-link" href="#">shop-sitemap.xml</a></td>
+              <td><a class="file-link" href="#">shop-analytics.json</a></td>
+              <td style="font-family:monospace;font-size:12px;">2,140</td>
+              <td class="status-ok">✓ Complete</td>
+              <td><button class="btn btn-outline" style="font-size:10px;padding:3px 8px;">⬇</button></td>
+            </tr>
+            <tr>
+              <td style="font-size:12px;color:#6B7280;font-family:monospace;">May 19 · 11:08</td>
+              <td><span class="op-badge op-compare">Compare</span></td>
+              <td><a class="file-link" href="#">sitemap-v1.xml vs sitemap-v2.xml</a></td>
+              <td><a class="file-link" href="#">diff-report.csv</a></td>
+              <td style="font-family:monospace;font-size:12px;">+124 / -12</td>
+              <td class="status-ok">✓ Complete</td>
+              <td><button class="btn btn-outline" style="font-size:10px;padding:3px 8px;">⬇</button></td>
+            </tr>
+            <tr>
+              <td style="font-size:12px;color:#6B7280;font-family:monospace;">May 18 · 16:44</td>
+              <td><span class="op-badge op-merge">Merge</span></td>
+              <td><a class="file-link" href="#">3 sitemaps merged</a></td>
+              <td><a class="file-link" href="#">merged-sitemap.xml</a></td>
+              <td style="font-family:monospace;font-size:12px;">8,227</td>
+              <td class="status-ok">✓ Complete</td>
+              <td><button class="btn btn-outline" style="font-size:10px;padding:3px 8px;">⬇</button></td>
+            </tr>
+            <tr>
+              <td style="font-size:12px;color:#6B7280;font-family:monospace;">May 17 · 09:12</td>
+              <td><span class="op-badge op-generate">Generate</span></td>
+              <td><a class="file-link" href="#">3,847 URLs pasted</a></td>
+              <td><a class="file-link" href="#">generated-sitemap.xml</a></td>
+              <td style="font-family:monospace;font-size:12px;">3,847</td>
+              <td class="status-ok">✓ Complete</td>
+              <td><button class="btn btn-outline" style="font-size:10px;padding:3px 8px;">⬇</button></td>
+            </tr>
+            <tr>
+              <td style="font-size:12px;color:#6B7280;font-family:monospace;">May 16 · 14:38</td>
+              <td><span class="op-badge op-convert">Convert</span></td>
+              <td><a class="file-link" href="#">ewater-sitemap.xml</a></td>
+              <td><a class="file-link" href="#">ewater.csv</a></td>
+              <td style="font-family:monospace;font-size:12px;">892</td>
+              <td class="status-ok">✓ Complete</td>
+              <td><button class="btn btn-outline" style="font-size:10px;padding:3px 8px;">⬇</button></td>
+            </tr>
+            <tr>
+              <td style="font-size:12px;color:#6B7280;font-family:monospace;">May 15 · 10:55</td>
+              <td><span class="op-badge op-analyze">Analyze</span></td>
+              <td><a class="file-link" href="#">example-sitemap.xml</a></td>
+              <td style="color:#6B7280;font-size:12px;">Failed, timeout</td>
+              <td style="font-family:monospace;font-size:12px;">,</td>
+              <td style="color:var(--danger);font-size:12px;font-weight:600;">✗ Failed</td>
+              <td><button class="btn btn-outline" style="font-size:10px;padding:3px 8px;">Retry</button></td>
+            </tr>
+          </tbody>
+        </table>
+        <div style="padding:12px 18px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:12px;color:#6B7280;">Showing 8 of 24 operations</span>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-outline" style="font-size:11px;">← Prev</button>
+            <button class="btn btn-outline" style="font-size:11px;">Next →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: SAVED SITEMAPS + STORAGE -->
+    <div style="display:flex;flex-direction:column;gap:16px;">
+      <!-- SAVED SITEMAPS -->
+      <div class="saved-card">
+        <div class="sc2-header">
+          <div class="sc2-title">⭐ Saved Sitemaps</div>
+          <button class="btn btn-outline" style="font-size:10px;padding:3px 8px;">+ Add</button>
+        </div>
+        <div class="saved-item">
+          <div class="saved-icon">📄</div>
+          <div style="flex:1;">
+            <div class="saved-name">example.com</div>
+            <div class="saved-url">example.com/sitemap.xml</div>
+          </div>
+          <button class="btn btn-primary" style="font-size:10px;padding:4px 8px;">Open</button>
+        </div>
+        <div class="saved-item">
+          <div class="saved-icon">📄</div>
+          <div style="flex:1;">
+            <div class="saved-name">shop.ng</div>
+            <div class="saved-url">shop.ng/sitemap.xml</div>
+          </div>
+          <button class="btn btn-primary" style="font-size:10px;padding:4px 8px;">Open</button>
+        </div>
+        <div class="saved-item">
+          <div class="saved-icon">📄</div>
+          <div style="flex:1;">
+            <div class="saved-name">ewatersolutions.ng</div>
+            <div class="saved-url">ewatersolutions.ng/sitemap.xml</div>
+          </div>
+          <button class="btn btn-primary" style="font-size:10px;padding:4px 8px;">Open</button>
+        </div>
+        <div class="saved-item">
+          <div class="saved-icon">📄</div>
+          <div style="flex:1;">
+            <div class="saved-name">clientsite.com</div>
+            <div class="saved-url">clientsite.com/sitemap-index.xml</div>
+          </div>
+          <button class="btn btn-primary" style="font-size:10px;padding:4px 8px;">Open</button>
+        </div>
+      </div>
+
+      <!-- STORAGE BREAKDOWN -->
+      <div style="background:white;border:1px solid var(--border);border-radius:12px;padding:18px;box-shadow:0 1px 3px rgba(0,0,0,0.06);">
+        <div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:14px;">Storage Breakdown</div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><span style="color:#6B7280;">Convert (CSV outputs)</span><span style="color:var(--ink);font-weight:600;">14.2 MB</span></div>
+            <div style="height:5px;background:var(--surface2);border-radius:3px;overflow:hidden;"><div style="width:59%;height:100%;background:var(--primary);border-radius:3px;"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><span style="color:#6B7280;">Reports & Analyses</span><span style="color:var(--ink);font-weight:600;">6.8 MB</span></div>
+            <div style="height:5px;background:var(--surface2);border-radius:3px;overflow:hidden;"><div style="width:28%;height:100%;background:var(--accent);border-radius:3px;"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><span style="color:#6B7280;">Generated Sitemaps</span><span style="color:var(--ink);font-weight:600;">3.0 MB</span></div>
+            <div style="height:5px;background:var(--surface2);border-radius:3px;overflow:hidden;"><div style="width:13%;height:100%;background:var(--success);border-radius:3px;"></div></div>
+          </div>
+        </div>
+        <div style="margin-top:14px;font-size:12px;color:#6B7280;border-top:1px solid var(--border);padding-top:12px;">
+          Files older than 30 days are automatically deleted to keep your storage clean. <a href="#" style="color:var(--primary);">Change retention period →</a>
+        </div>
+        <button class="btn btn-danger" style="font-size:11px;width:100%;justify-content:center;margin-top:10px;">🗑 Clear Files Older Than 30 Days</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>

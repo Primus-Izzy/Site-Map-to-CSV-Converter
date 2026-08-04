@@ -1,0 +1,281 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sitemap Converter, Google Search Console Integration</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #F8F9FF; --surface: #FFFFFF; --surface2: #EEF2FF;
+    --primary: #6366F1; --primary-dark: #4F46E5; --primary-light: #E0E7FF;
+    --accent: #8B5CF6; --success: #22C55E; --warning: #F59E0B; --danger: #EF4444; --info: #3B82F6;
+    --ink: #1E1B4B; --ink2: #4338CA; --ink3: #6D28D9;
+    --border: #C7D2FE; --radius: 8px;
+  }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .topnav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 40px; height: 60px; display: flex; align-items: center; gap: 32px; position: sticky; top: 0; z-index: 100; box-shadow: 0 1px 8px rgba(99,102,241,0.08); }
+  .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+  .logo-icon { width: 32px; height: 32px; background: linear-gradient(135deg, var(--primary), var(--accent)); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .logo-text { font-size: 15px; font-weight: 700; color: var(--ink); }
+  .logo-text span { color: var(--primary); }
+  .nav-links { display: flex; gap: 4px; flex: 1; }
+  .nav-link { padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 500; color: #6B7280; text-decoration: none; transition: all 0.15s; }
+  .nav-link:hover { background: var(--surface2); color: var(--primary); }
+  .nav-link.active { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+  .btn { padding: 7px 16px; border-radius: var(--radius); font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-primary { background: var(--primary); color: white; box-shadow: 0 2px 8px rgba(99,102,241,0.3); }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--ink); }
+  .btn-outline:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+  .btn-google { background: white; border: 1px solid var(--border); color: var(--ink); box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
+  .btn-google:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.16); }
+  .page-wrapper { max-width: 1000px; margin: 0 auto; padding: 36px 40px; }
+  .page-header { margin-bottom: 28px; }
+  .page-title { font-size: 24px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+  .page-sub { font-size: 14px; color: #6B7280; }
+
+  /* CONNECT SECTION */
+  .connect-section { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .cs-connected { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+  .cs-avatar { width: 42px; height: 42px; background: linear-gradient(135deg, #4285F4, #EA4335); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .cs-name { font-size: 14px; font-weight: 600; color: var(--ink); }
+  .cs-email { font-size: 12px; color: #6B7280; }
+  .connected-badge { font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 20px; background: rgba(34,197,94,0.12); color: var(--success); border: 1px solid rgba(34,197,94,0.25); margin-left: auto; }
+
+  .property-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px; }
+  .property-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; cursor: pointer; transition: all 0.15s; display: flex; align-items: center; gap: 10px; }
+  .property-card:hover, .property-card.selected { border-color: var(--primary); background: var(--primary-light); }
+  .property-icon { font-size: 18px; }
+  .property-name { font-size: 13px; font-weight: 600; color: var(--ink); }
+  .property-type { font-size: 11px; color: #6B7280; }
+  .property-radio { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--border); margin-left: auto; flex-shrink: 0; }
+  .property-card.selected .property-radio { border-color: var(--primary); background: var(--primary); }
+
+  /* GSC STATUS */
+  .gsc-status { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+  .gsc-card { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .gsc-val { font-size: 26px; font-weight: 700; }
+  .gsc-val.blue { color: var(--info); }
+  .gsc-val.green { color: var(--success); }
+  .gsc-val.red { color: var(--danger); }
+  .gsc-val.orange { color: var(--warning); }
+  .gsc-lbl { font-size: 12px; color: #6B7280; margin-top: 4px; }
+  .gsc-date { font-size: 11px; color: #6B7280; margin-top: 3px; }
+
+  /* SUBMIT SECTION */
+  .submit-section { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .ss-title { font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 16px; }
+  .submit-row { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
+  .file-select { flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--ink); padding: 9px 12px; border-radius: var(--radius); font-size: 13px; outline: none; }
+  .file-select:focus { border-color: var(--primary); }
+  .submit-success { background: rgba(34,197,94,0.08); border: 1px solid rgba(34,197,94,0.25); border-radius: 8px; padding: 12px 14px; margin-top: 12px; font-size: 13px; color: var(--success); display: flex; align-items: center; gap: 8px; }
+
+  /* ERRORS TABLE */
+  .errors-card { background: white; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .ec-header { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: rgba(239,68,68,0.04); }
+  .ec-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+  .data-table { width: 100%; border-collapse: collapse; }
+  .data-table th { padding: 10px 14px; text-align: left; font-size: 11px; font-weight: 600; color: #6B7280; text-transform: uppercase; border-bottom: 1px solid var(--border); background: var(--surface2); }
+  .data-table td { padding: 11px 14px; border-bottom: 1px solid rgba(199,210,254,0.4); font-size: 12px; color: #374151; }
+  .data-table tr:last-child td { border-bottom: none; }
+  .err-type { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; }
+  .et-404 { background: rgba(239,68,68,0.1); color: var(--danger); border: 1px solid rgba(239,68,68,0.25); }
+  .et-robots { background: rgba(234,179,8,0.1); color: var(--warning); border: 1px solid rgba(234,179,8,0.25); }
+  .et-redirect { background: rgba(99,102,241,0.1); color: var(--primary); border: 1px solid rgba(99,102,241,0.25); }
+
+  /* INDEXED VS SUBMITTED */
+  .indexed-section { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .indexed-bar { height: 16px; background: var(--surface2); border-radius: 8px; overflow: hidden; margin: 10px 0; display: flex; }
+  .ib-indexed { background: var(--success); }
+  .ib-pending { background: var(--warning); }
+  .ib-error { background: var(--danger); }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <a class="logo" href="index.html">
+    <div class="logo-icon">🗺️</div>
+    <div class="logo-text">SiteMap<span>CSV</span></div>
+  </a>
+  <div class="nav-links">
+    <a class="nav-link" href="01-converter.html">Convert</a>
+    <a class="nav-link" href="02-analytics.html">Analytics</a>
+    <a class="nav-link" href="03-csv-to-xml.html">CSV → XML</a>
+    <a class="nav-link" href="04-compare.html">Compare</a>
+    <a class="nav-link" href="05-merger.html">Merge</a>
+    <a class="nav-link" href="06-bulk-processing.html">Bulk</a>
+    <a class="nav-link" href="07-scheduled-processing.html">Scheduled</a>
+    <a class="nav-link" href="08-url-validator.html">Validate URLs</a>
+    <a class="nav-link" href="12-sitemap-validator.html">Validate XML</a>
+    <a class="nav-link active" href="09-google-submission.html">GSC</a>
+    <a class="nav-link" href="10-sitemap-generator.html">Generate</a>
+    <a class="nav-link" href="11-api-access.html">API</a>
+    <a class="nav-link" href="13-history-manager.html">History</a>
+  </div>
+</nav>
+
+<div class="page-wrapper">
+  <div class="page-header">
+    <div class="page-title">🔍 Google Search Console Integration</div>
+    <div class="page-sub">Submit sitemaps to Google and monitor indexing status directly from your account.</div>
+  </div>
+
+  <!-- CONNECTED ACCOUNT -->
+  <div class="connect-section">
+    <div class="cs-connected">
+      <div class="cs-avatar">G</div>
+      <div>
+        <div class="cs-name">Google Search Console</div>
+        <div class="cs-email">admin@example.com · Connected via OAuth 2.0</div>
+      </div>
+      <span class="connected-badge">✓ Connected</span>
+      <button class="btn btn-outline" style="font-size:11px;padding:5px 10px;">Disconnect</button>
+    </div>
+
+    <div style="font-size:11px;font-weight:600;color:#6B7280;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px;">Select Property</div>
+    <div class="property-grid">
+      <div class="property-card selected">
+        <div class="property-icon">🌐</div>
+        <div>
+          <div class="property-name">https://example.com/</div>
+          <div class="property-type">Domain property · Verified</div>
+        </div>
+        <div class="property-radio"></div>
+      </div>
+      <div class="property-card">
+        <div class="property-icon">🌐</div>
+        <div>
+          <div class="property-name">https://shop.ng/</div>
+          <div class="property-type">URL-prefix property · Verified</div>
+        </div>
+        <div class="property-radio"></div>
+      </div>
+      <div class="property-card">
+        <div class="property-icon">🌐</div>
+        <div>
+          <div class="property-name">https://ewatersolutions.ng/</div>
+          <div class="property-type">Domain property · Verified</div>
+        </div>
+        <div class="property-radio"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GSC STATUS -->
+  <div class="gsc-status">
+    <div class="gsc-card">
+      <div class="gsc-val blue">3,847</div>
+      <div class="gsc-lbl">Submitted</div>
+      <div class="gsc-date">Last: May 15</div>
+    </div>
+    <div class="gsc-card">
+      <div class="gsc-val green">2,847</div>
+      <div class="gsc-lbl">Indexed</div>
+      <div class="gsc-date">73.9% of submitted</div>
+    </div>
+    <div class="gsc-card">
+      <div class="gsc-val red">12</div>
+      <div class="gsc-lbl">Errors</div>
+      <div class="gsc-date">From GSC API</div>
+    </div>
+    <div class="gsc-card">
+      <div class="gsc-val orange">23</div>
+      <div class="gsc-lbl">Warnings</div>
+      <div class="gsc-date">From GSC API</div>
+    </div>
+  </div>
+
+  <!-- INDEXED VS SUBMITTED CHART -->
+  <div class="indexed-section" style="margin-bottom:24px;">
+    <div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:10px;">Indexed vs. Submitted URL Comparison</div>
+    <div style="display:flex;justify-content:space-between;font-size:12px;color:#6B7280;margin-bottom:6px;">
+      <span>2,847 indexed (73.9%)</span>
+      <span>988 pending / error (26.1%)</span>
+    </div>
+    <div class="indexed-bar">
+      <div class="ib-indexed" style="width:73.9%"></div>
+      <div class="ib-pending" style="width:23.5%"></div>
+      <div class="ib-error" style="width:2.6%"></div>
+    </div>
+    <div style="display:flex;gap:20px;font-size:12px;color:#6B7280;margin-top:8px;">
+      <div style="display:flex;align-items:center;gap:6px;"><div style="width:10px;height:10px;border-radius:2px;background:var(--success)"></div>Indexed</div>
+      <div style="display:flex;align-items:center;gap:6px;"><div style="width:10px;height:10px;border-radius:2px;background:var(--warning)"></div>Crawled / Pending</div>
+      <div style="display:flex;align-items:center;gap:6px;"><div style="width:10px;height:10px;border-radius:2px;background:var(--danger)"></div>Errors</div>
+    </div>
+  </div>
+
+  <!-- SUBMIT SITEMAP -->
+  <div class="submit-section">
+    <div class="ss-title">Submit Sitemap to Google</div>
+    <div class="submit-row">
+      <select class="file-select">
+        <option>Select sitemap to submit…</option>
+        <option selected>example.com/sitemap.xml</option>
+        <option>example.com/sitemap-news.xml</option>
+        <option>example.com/sitemap-images.xml</option>
+      </select>
+      <button class="btn btn-primary">🚀 Submit to Google</button>
+    </div>
+    <div class="submit-success">
+      <span>✅</span>
+      <div>
+        <strong>Last submission successful</strong>, example.com/sitemap.xml submitted on May 15, 2026. Google accepted the sitemap and began crawling.
+      </div>
+    </div>
+    <div style="margin-top:14px;display:flex;gap:10px;">
+      <button class="btn btn-primary">🔄 Resubmit After Fixes</button>
+      <a href="https://search.google.com/search-console" target="_blank" class="btn btn-outline">🔗 View Full GSC Data ↗</a>
+    </div>
+  </div>
+
+  <!-- GSC ERRORS -->
+  <div class="errors-card">
+    <div class="ec-header">
+      <div class="ec-title">Errors from Google Search Console (12)</div>
+      <button class="btn btn-outline" style="font-size:11px;padding:5px 10px;">📥 Export</button>
+    </div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>URL</th>
+          <th>Details</th>
+          <th>Detected</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="err-type et-404">URL not found</span></td>
+          <td style="font-size:11px;color:var(--primary);font-family:monospace;">/old-product-deleted</td>
+          <td style="color:#6B7280;font-size:12px;">Page returned 404, Google cannot crawl</td>
+          <td style="font-size:11px;color:#6B7280;font-family:monospace;">May 18</td>
+        </tr>
+        <tr>
+          <td><span class="err-type et-robots">Blocked by robots.txt</span></td>
+          <td style="font-size:11px;color:var(--primary);font-family:monospace;">/private/admin-draft</td>
+          <td style="color:#6B7280;font-size:12px;">URL in sitemap is blocked by robots.txt Disallow rule</td>
+          <td style="font-size:11px;color:#6B7280;font-family:monospace;">May 15</td>
+        </tr>
+        <tr>
+          <td><span class="err-type et-redirect">Redirect error</span></td>
+          <td style="font-size:11px;color:var(--primary);font-family:monospace;">/category/legacy-tag</td>
+          <td style="color:#6B7280;font-size:12px;">Redirect chain too long (4 hops), update sitemap URL</td>
+          <td style="font-size:11px;color:#6B7280;font-family:monospace;">May 12</td>
+        </tr>
+        <tr>
+          <td><span class="err-type et-404">URL not found</span></td>
+          <td style="font-size:11px;color:var(--primary);font-family:monospace;">/author/removed-user</td>
+          <td style="color:#6B7280;font-size:12px;">Author page deleted, remove from sitemap</td>
+          <td style="font-size:11px;color:#6B7280;font-family:monospace;">May 10</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+</body>
+</html>

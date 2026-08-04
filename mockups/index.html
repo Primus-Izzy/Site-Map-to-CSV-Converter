@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Site Map to CSV Converter, Mockup Gallery</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #F8F9FF; --surface: #FFFFFF; --surface2: #EEF2FF;
+    --primary: #6366F1; --primary-dark: #4F46E5; --primary-light: #E0E7FF;
+    --accent: #8B5CF6; --success: #22C55E; --warning: #F59E0B; --danger: #EF4444; --info: #3B82F6;
+    --ink: #1E1B4B; --ink2: #4C1D95; --ink3: #6D28D9;
+    --border: #C7D2FE; --radius: 8px;
+  }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .gallery-header { background: linear-gradient(135deg, #1E1B4B 0%, #312E81 50%, #1E1B4B 100%); padding: 48px 64px 48px; position: relative; overflow: hidden; }
+  .gallery-header::before { content: ''; position: absolute; top: -80px; right: 40px; width: 400px; height: 400px; background: radial-gradient(circle, rgba(99,102,241,0.3) 0%, transparent 70%); border-radius: 50%; }
+  .header-badge { display: inline-flex; align-items: center; gap: 6px; background: rgba(99,102,241,0.3); border: 1px solid rgba(99,102,241,0.4); color: #A5B4FC; font-size: 11px; font-weight: 600; padding: 4px 12px; border-radius: 20px; margin-bottom: 16px; letter-spacing: 0.5px; text-transform: uppercase; }
+  .gallery-header h1 { font-size: 34px; font-weight: 700; color: white; margin-bottom: 10px; letter-spacing: -0.5px; }
+  .gallery-header h1 span { color: #A5B4FC; }
+  .gallery-header p { font-size: 15px; color: #C7D2FE; max-width: 640px; line-height: 1.7; margin-bottom: 24px; }
+  .stats-row { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 16px; }
+  .stat-pill { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15); padding: 8px 16px; border-radius: 30px; font-size: 13px; color: #C7D2FE; font-weight: 500; }
+  .stat-pill .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .tech-tags { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tech-tag { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); color: #C7D2FE; font-size: 11px; font-weight: 500; padding: 4px 10px; border-radius: 20px; }
+
+  .gallery-body { padding: 40px 64px; }
+  .section-group { margin-bottom: 44px; }
+  .section-label { font-size: 11px; font-weight: 600; letter-spacing: 1.5px; color: var(--ink3); text-transform: uppercase; margin-bottom: 6px; }
+  .section-desc { font-size: 13px; color: #6B7280; margin-bottom: 20px; }
+  .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
+  .section-divider { height: 1px; background: var(--border); margin-bottom: 40px; }
+
+  .screen-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; text-decoration: none; color: inherit; display: block; transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .screen-card:hover { transform: translateY(-4px); border-color: var(--primary); box-shadow: 0 16px 40px rgba(99,102,241,0.15); }
+  .screen-card.new-card { border-color: rgba(99,102,241,0.4); }
+  .card-preview { height: 140px; background: var(--surface2); display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+  .card-num { position: absolute; top: 8px; left: 8px; font-size: 11px; font-weight: 700; background: var(--primary); color: white; padding: 2px 8px; border-radius: 4px; font-family: monospace; }
+  .card-new-badge { position: absolute; top: 8px; right: 8px; font-size: 10px; font-weight: 700; background: rgba(34,197,94,0.9); color: white; padding: 2px 8px; border-radius: 4px; }
+  .card-body { padding: 14px 16px 16px; }
+  .card-title { font-size: 14px; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
+  .card-desc { font-size: 12px; color: #6B7280; margin-bottom: 12px; line-height: 1.4; }
+  .card-footer { display: flex; align-items: center; justify-content: space-between; }
+  .badge-ready { background: rgba(34,197,94,0.12); color: #16A34A; border: 1px solid rgba(34,197,94,0.25); font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 20px; }
+  .badge-new { background: rgba(99,102,241,0.12); color: var(--primary); border: 1px solid rgba(99,102,241,0.25); font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 20px; }
+  .card-link { font-size: 12px; color: var(--primary); font-weight: 600; opacity: 0; transition: opacity 0.2s; }
+  .screen-card:hover .card-link { opacity: 1; }
+  .preview-icon { font-size: 40px; }
+  .footer-bar { padding: 28px 64px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; color: #6B7280; font-size: 12px; background: white; }
+</style>
+</head>
+<body>
+
+<div class="gallery-header">
+  <div class="header-badge">🗺️ Complete Sitemap Toolkit</div>
+  <h1>Site Map to <span>CSV</span> Converter</h1>
+  <p>The most complete XML sitemap toolkit: convert, analyze, compare, merge, generate, validate, and submit sitemaps. Now with deep validation, GSC integration, image and news sitemaps, monitoring, and bulk generation.</p>
+  <div class="stats-row">
+    <div class="stat-pill"><span class="dot" style="background:#A5B4FC"></span> 22 Screens</div>
+    <div class="stat-pill"><span class="dot" style="background:#6EE7B7"></span> 20 Tools</div>
+    <div class="stat-pill"><span class="dot" style="background:#FCD34D"></span> The Complete Sitemap Toolkit</div>
+  </div>
+  <div class="tech-tags">
+    <span class="tech-tag">XML Sitemaps</span>
+    <span class="tech-tag">Image Sitemaps</span>
+    <span class="tech-tag">News Sitemaps</span>
+    <span class="tech-tag">hreflang</span>
+    <span class="tech-tag">GSC API</span>
+    <span class="tech-tag">Monitoring</span>
+    <span class="tech-tag">Bulk Import</span>
+  </div>
+</div>
+
+<div class="gallery-body">
+
+  <div class="section-group">
+    <div class="section-label">Core Tools (01-05)</div>
+    <div class="section-desc">Convert, analyze, reverse, compare, and merge sitemaps.</div>
+    <div class="cards-grid">
+      <a href="01-converter.html" class="screen-card"><div class="card-preview"><span class="card-num">01</span><span class="preview-icon">🔄</span></div><div class="card-body"><div class="card-title">Converter</div><div class="card-desc">XML to CSV/JSON/Excel, drag and drop, field selection</div><div class="card-footer"><span class="badge-ready">Ready</span><span class="card-link">Open →</span></div></div></a>
+      <a href="02-analytics.html" class="screen-card"><div class="card-preview"><span class="card-num">02</span><span class="preview-icon">📊</span></div><div class="card-body"><div class="card-title">Analytics Dashboard</div><div class="card-desc">Sitemap stats, charts, field coverage, URL patterns</div><div class="card-footer"><span class="badge-ready">Ready</span><span class="card-link">Open →</span></div></div></a>
+      <a href="03-csv-to-xml.html" class="screen-card"><div class="card-preview"><span class="card-num">03</span><span class="preview-icon">🔃</span></div><div class="card-body"><div class="card-title">CSV to XML</div><div class="card-desc">Reverse converter, column mapping, XML preview</div><div class="card-footer"><span class="badge-ready">Ready</span><span class="card-link">Open →</span></div></div></a>
+      <a href="04-compare.html" class="screen-card"><div class="card-preview"><span class="card-num">04</span><span class="preview-icon">⚖️</span></div><div class="card-body"><div class="card-title">Sitemap Compare</div><div class="card-desc">Version diff, added/removed/modified URLs, export changes</div><div class="card-footer"><span class="badge-ready">Ready</span><span class="card-link">Open →</span></div></div></a>
+      <a href="05-merger.html" class="screen-card"><div class="card-preview"><span class="card-num">05</span><span class="preview-icon">🔗</span></div><div class="card-body"><div class="card-title">Sitemap Merger</div><div class="card-desc">Combine multiple sitemaps, deduplicate, output preview</div><div class="card-footer"><span class="badge-ready">Ready</span><span class="card-link">Open →</span></div></div></a>
+    </div>
+  </div>
+
+  <div class="section-divider"></div>
+
+  <div class="section-group">
+    <div class="section-label">Advanced Tools (06-13)</div>
+    <div class="section-desc">Bulk processing, scheduling, validation, generation, and API access.</div>
+    <div class="cards-grid">
+      <a href="06-bulk-processing.html" class="screen-card"><div class="card-preview"><span class="card-num">06</span><span class="preview-icon">📦</span></div><div class="card-body"><div class="card-title">Bulk Processing</div><div class="card-desc">Process 50 sitemaps at once, queue, batch progress, ZIP download</div><div class="card-footer"><span class="badge-ready">Ready</span><span class="card-link">Open →</span></div></div></a>
+      <a href="07-scheduled-processing.html" class="screen-card"><div class="card-preview"><span class="card-num">07</span><span class="preview-icon">📅</span></div><div class="card-body"><div class="card-title">Scheduled Monitoring</div><div class="card-desc">Auto-monitor sitemaps, daily/weekly/monthly, change alerts</div><div class="card-footer"><span class="badge-ready">Ready</span><span class="card-link">Open →</span></div></div></a>
+      <a href="08-url-validator.html" class="screen-card"><div class="card-preview"><span class="card-num">08</span><span class="preview-icon">✅</span></div><div class="card-body"><div class="card-title">URL Validator</div><div class="card-desc">Check 1,000 URLs, HTTP status, redirects, response time</div><div class="card-footer"><span class="badge-ready">Ready</span><span class="card-link">Open →</span></div></div></a>
+      <a href="09-google-submission.html" class="screen-card"><div class="card-preview"><span class="card-num">09</span><span class="preview-icon">🔍</span></div><div class="card-body"><div class="card-title">Google Search Console</div><div class="card-desc">OAuth connect, submit sitemap, view indexed/errors, resubmit</div><div class="card-footer"><span class="badge-ready">Ready</span><span class="card-link">Open →</span></div></div></a>
+      <a href="10-sitemap-generator.html" class="screen-card"><div class="card-preview"><span class="card-num">10</span><span class="preview-icon">⚙️</span></div><div class="card-body"><div class="card-title">Sitemap Generator</div><div class="card-desc">Generate from scratch, image, video, hreflang, auto-split 50K</div><div class="card-footer"><span class="badge-ready">Ready</span><span class="card-link">Open →</span></div></div></a>
+      <a href="11-api-access.html" class="screen-card"><div class="card-preview"><span class="card-num">11</span><span class="preview-icon">🔌</span></div><div class="card-body"><div class="card-title">API Access</div><div class="card-desc">5 endpoints, Python/JS/PHP/cURL examples, rate limits, webhooks</div><div class="card-footer"><span class="badge-ready">Ready</span><span class="card-link">Open →</span></div></div></a>
+      <a href="12-sitemap-validator.html" class="screen-card"><div class="card-preview"><span class="card-num">12</span><span class="preview-icon">🛡️</span></div><div class="card-body"><div class="card-title">Sitemap Validator</div><div class="card-desc">9 Google checks, lastmod format, URL limit, dupes, encoding</div><div class="card-footer"><span class="badge-ready">Ready</span><span class="card-link">Open →</span></div></div></a>
+      <a href="13-history-manager.html" class="screen-card"><div class="card-preview"><span class="card-num">13</span><span class="preview-icon">🗂️</span></div><div class="card-body"><div class="card-title">History Manager</div><div class="card-desc">24 operations logged, download past output, saved sitemaps</div><div class="card-footer"><span class="badge-ready">Ready</span><span class="card-link">Open →</span></div></div></a>
+    </div>
+  </div>
+
+  <div class="section-divider"></div>
+
+  <div class="section-group">
+    <div class="section-label">New Screens (14-21)</div>
+    <div class="section-desc">Deep validation, GSC integration, image and news sitemaps, monitoring, pagination analysis, multilingual support, and bulk URL import.</div>
+    <div class="cards-grid">
+      <a href="14-xml-validator-deep.html" class="screen-card new-card"><div class="card-preview"><span class="card-num">14</span><span class="card-new-badge">New</span><span class="preview-icon">🔬</span></div><div class="card-body"><div class="card-title">Deep XML Validation</div><div class="card-desc">Semantic validation: 4xx in sitemap, robots.txt conflicts, changefreq accuracy, noindex pages</div><div class="card-footer"><span class="badge-new">New</span><span class="card-link">Open →</span></div></div></a>
+      <a href="15-gsc-sitemap.html" class="screen-card new-card"><div class="card-preview"><span class="card-num">15</span><span class="card-new-badge">New</span><span class="preview-icon">🔍</span></div><div class="card-body"><div class="card-title">GSC Sitemap Management</div><div class="card-desc">Submit to GSC, view indexed vs submitted (907 gap), pull errors from Google</div><div class="card-footer"><span class="badge-new">New</span><span class="card-link">Open →</span></div></div></a>
+      <a href="16-image-sitemap.html" class="screen-card new-card"><div class="card-preview"><span class="card-num">16</span><span class="card-new-badge">New</span><span class="preview-icon">🖼️</span></div><div class="card-body"><div class="card-title">Image Sitemap Generator</div><div class="card-desc">Find all images, check alt text, generate image-sitemap.xml, submit to Google Image Search</div><div class="card-footer"><span class="badge-new">New</span><span class="card-link">Open →</span></div></div></a>
+      <a href="17-news-sitemap.html" class="screen-card new-card"><div class="card-preview"><span class="card-num">17</span><span class="card-new-badge">New</span><span class="preview-icon">📰</span></div><div class="card-body"><div class="card-title">News Sitemap Support</div><div class="card-desc">Validate news sitemaps (48hr expiry), generate from CSV, submit to Google News via GSC</div><div class="card-footer"><span class="badge-new">New</span><span class="card-link">Open →</span></div></div></a>
+      <a href="18-sitemap-monitor.html" class="screen-card new-card"><div class="card-preview"><span class="card-num">18</span><span class="card-new-badge">New</span><span class="preview-icon">👁️</span></div><div class="card-body"><div class="card-title">Sitemap Monitor</div><div class="card-desc">Monitor live sitemaps for changes: 247 URLs disappeared May 18 alert. Email and Slack notifications.</div><div class="card-footer"><span class="badge-new">New</span><span class="card-link">Open →</span></div></div></a>
+      <a href="19-pagination-crawl.html" class="screen-card new-card"><div class="card-preview"><span class="card-num">19</span><span class="card-new-badge">New</span><span class="preview-icon">📄</span></div><div class="card-body"><div class="card-title">Pagination Analysis</div><div class="card-desc">Detect uncanonicalized paginated pages (432 found), paginated URLs in sitemap, choose pagination strategy</div><div class="card-footer"><span class="badge-new">New</span><span class="card-link">Open →</span></div></div></a>
+      <a href="20-multilingual-sitemap.html" class="screen-card new-card"><div class="card-preview"><span class="card-num">20</span><span class="card-new-badge">New</span><span class="preview-icon">🌍</span></div><div class="card-body"><div class="card-title">Multilingual and hreflang</div><div class="card-desc">Generate hreflang sitemap, fix reciprocal link errors, validate language codes, visualize hreflang map</div><div class="card-footer"><span class="badge-new">New</span><span class="card-link">Open →</span></div></div></a>
+      <a href="21-bulk-url-import.html" class="screen-card new-card"><div class="card-preview"><span class="card-num">21</span><span class="card-new-badge">New</span><span class="preview-icon">📂</span></div><div class="card-body"><div class="card-title">Bulk URL Import</div><div class="card-desc">Import 50,000+ URLs via CSV/Excel/paste, clean and deduplicate, generate sitemap with auto-split</div><div class="card-footer"><span class="badge-new">New</span><span class="card-link">Open →</span></div></div></a>
+    <a href="22-business-case.html" class="screen-card new-card"><div class="card-preview"><span class="card-num">22</span><span class="card-new-badge">New</span><span class="preview-icon">📊</span></div><div class="card-body"><div class="card-title">Business Case</div><div class="card-desc">Web-data and SEO market size, Free/Pro/Team pricing, unit economics, and a TAM/SAM/SOM sizing for the tool</div><div class="card-footer"><span class="badge-new">New</span><span class="card-link">Open →</span></div></div></a>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer-bar">
+  <span>Site Map to CSV Converter · Mockup Gallery · <strong style="color:var(--primary)">22 screens</strong> · 20 tools</span>
+  <span>XML · Image · News · hreflang · GSC API · Monitoring · Bulk Import · May 2026</span>
+</div>
+
+</body>
+</html>

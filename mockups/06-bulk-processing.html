@@ -1,0 +1,276 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sitemap Converter, Bulk Processing</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #F8F9FF; --surface: #FFFFFF; --surface2: #EEF2FF;
+    --primary: #6366F1; --primary-dark: #4F46E5; --primary-light: #E0E7FF;
+    --accent: #8B5CF6; --success: #22C55E; --warning: #F59E0B; --danger: #EF4444; --info: #3B82F6;
+    --ink: #1E1B4B; --ink2: #4338CA; --ink3: #6D28D9;
+    --border: #C7D2FE; --radius: 8px;
+  }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .topnav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 40px; height: 60px; display: flex; align-items: center; gap: 32px; position: sticky; top: 0; z-index: 100; box-shadow: 0 1px 8px rgba(99,102,241,0.08); }
+  .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+  .logo-icon { width: 32px; height: 32px; background: linear-gradient(135deg, var(--primary), var(--accent)); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .logo-text { font-size: 15px; font-weight: 700; color: var(--ink); }
+  .logo-text span { color: var(--primary); }
+  .nav-links { display: flex; gap: 4px; flex: 1; }
+  .nav-link { padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 500; color: #6B7280; text-decoration: none; transition: all 0.15s; }
+  .nav-link:hover { background: var(--surface2); color: var(--primary); }
+  .nav-link.active { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+  .btn { padding: 7px 16px; border-radius: var(--radius); font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-primary { background: var(--primary); color: white; box-shadow: 0 2px 8px rgba(99,102,241,0.3); }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--ink); }
+  .btn-outline:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+  .btn-success { background: var(--success); color: white; box-shadow: 0 2px 8px rgba(34,197,94,0.3); }
+  .page-wrapper { max-width: 1100px; margin: 0 auto; padding: 36px 40px; }
+  .page-header { margin-bottom: 28px; }
+  .page-title { font-size: 24px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+  .page-sub { font-size: 14px; color: #6B7280; }
+
+  /* DROPZONE */
+  .bulk-dropzone { border: 2px dashed var(--border); border-radius: 16px; padding: 40px 32px; text-align: center; background: white; cursor: pointer; transition: all 0.2s; margin-bottom: 24px; }
+  .bulk-dropzone:hover { border-color: var(--primary); background: var(--surface2); }
+  .dz-icon { font-size: 40px; margin-bottom: 12px; }
+  .dz-title { font-size: 18px; font-weight: 600; color: var(--ink); margin-bottom: 8px; }
+  .dz-sub { font-size: 13px; color: #6B7280; line-height: 1.5; }
+  .dz-sub strong { color: var(--primary); cursor: pointer; }
+  .limit-badge { display: inline-flex; align-items: center; gap: 6px; background: var(--primary-light); border: 1px solid var(--border); color: var(--primary); font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 20px; margin-top: 12px; }
+
+  /* FILE QUEUE */
+  .queue-section { background: white; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .qs-header { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--surface2); }
+  .qs-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+  .file-row { padding: 14px 18px; border-bottom: 1px solid rgba(199,210,254,0.5); display: flex; align-items: center; gap: 14px; transition: background 0.12s; }
+  .file-row:hover { background: rgba(99,102,241,0.03); }
+  .file-row:last-child { border-bottom: none; }
+  .file-icon { font-size: 20px; flex-shrink: 0; }
+  .file-name { font-size: 13px; font-weight: 600; color: var(--ink); flex: 1; }
+  .file-size { font-size: 12px; color: #6B7280; }
+  .file-urls { font-size: 12px; color: var(--primary); font-weight: 500; }
+  .status-badge { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 10px; }
+  .st-queued { background: rgba(107,114,128,0.1); color: #6B7280; border: 1px solid rgba(107,114,128,0.2); }
+  .st-processing { background: rgba(59,130,246,0.1); color: #3B82F6; border: 1px solid rgba(59,130,246,0.25); }
+  .st-done { background: rgba(34,197,94,0.12); color: var(--success); border: 1px solid rgba(34,197,94,0.25); }
+  .st-error { background: rgba(239,68,68,0.1); color: var(--danger); border: 1px solid rgba(239,68,68,0.25); }
+
+  /* PROGRESS */
+  .progress-section { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .ps-title { font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; }
+  .progress-bar-bg { height: 12px; background: var(--surface2); border-radius: 6px; overflow: hidden; margin-bottom: 8px; }
+  .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--accent)); border-radius: 6px; transition: width 0.5s; }
+  .progress-stats { display: flex; gap: 24px; font-size: 12px; color: #6B7280; }
+  .ps-num { font-weight: 700; color: var(--ink); }
+
+  /* BATCH ACTIONS */
+  .batch-actions { display: flex; gap: 12px; margin-bottom: 24px; }
+
+  /* RESULTS */
+  .results-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+  .result-card { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .rc-label { font-size: 11px; color: #6B7280; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .rc-val { font-size: 22px; font-weight: 700; color: var(--ink); }
+  .rc-val.primary { color: var(--primary); }
+  .rc-val.success { color: var(--success); }
+  .rc-sub { font-size: 11px; color: #6B7280; margin-top: 4px; }
+
+  .download-section { background: linear-gradient(135deg, var(--primary-light), #F0F0FF); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; display: flex; align-items: center; gap: 20px; }
+  .ds-icon { font-size: 36px; }
+  .ds-text { flex: 1; }
+  .ds-title { font-size: 16px; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
+  .ds-sub { font-size: 13px; color: #6B7280; }
+  .ds-actions { display: flex; gap: 10px; }
+
+  .log-section { background: white; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-top: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .log-item { padding: 10px 18px; border-bottom: 1px solid rgba(199,210,254,0.4); display: flex; align-items: center; gap: 12px; font-size: 12px; }
+  .log-item:last-child { border-bottom: none; }
+  .log-time { color: #6B7280; font-family: monospace; width: 70px; flex-shrink: 0; }
+  .log-msg { color: var(--ink); flex: 1; }
+  .log-ok { color: var(--success); }
+  .log-err { color: var(--danger); }
+  .log-info { color: #3B82F6; }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <a class="logo" href="index.html">
+    <div class="logo-icon">🗺️</div>
+    <div class="logo-text">SiteMap<span>CSV</span></div>
+  </a>
+  <div class="nav-links">
+    <a class="nav-link" href="01-converter.html">Convert</a>
+    <a class="nav-link" href="02-analytics.html">Analytics</a>
+    <a class="nav-link" href="03-csv-to-xml.html">CSV → XML</a>
+    <a class="nav-link" href="04-compare.html">Compare</a>
+    <a class="nav-link" href="05-merger.html">Merge</a>
+    <a class="nav-link active" href="06-bulk-processing.html">Bulk</a>
+    <a class="nav-link" href="07-scheduled-processing.html">Scheduled</a>
+    <a class="nav-link" href="08-url-validator.html">Validate URLs</a>
+    <a class="nav-link" href="12-sitemap-validator.html">Validate XML</a>
+    <a class="nav-link" href="09-google-submission.html">GSC</a>
+    <a class="nav-link" href="10-sitemap-generator.html">Generate</a>
+    <a class="nav-link" href="11-api-access.html">API</a>
+    <a class="nav-link" href="13-history-manager.html">History</a>
+  </div>
+</nav>
+
+<div class="page-wrapper">
+  <div class="page-header">
+    <div class="page-title">📦 Bulk Sitemap Processing</div>
+    <div class="page-sub">Process all your clients' sitemaps at once, convert, analyze, and download as a ZIP file.</div>
+  </div>
+
+  <!-- DROPZONE -->
+  <div class="bulk-dropzone">
+    <div class="dz-icon">📂</div>
+    <div class="dz-title">Drop multiple sitemaps here</div>
+    <div class="dz-sub">Drag & drop up to 50 XML sitemap files at once, or <strong>browse files</strong>.<br>Supports sitemap.xml, sitemap-index.xml, and compressed .gz files.</div>
+    <div class="limit-badge">🔢 Max 50 files · 50MB each</div>
+  </div>
+
+  <!-- FILE QUEUE -->
+  <div class="queue-section">
+    <div class="qs-header">
+      <div class="qs-title">File Queue (5 files)</div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-outline" style="font-size:11px;padding:5px 10px;">Remove All</button>
+        <button class="btn btn-outline" style="font-size:11px;padding:5px 10px;">+ Add More</button>
+      </div>
+    </div>
+    <div class="file-row">
+      <div class="file-icon">📄</div>
+      <div class="file-name">example-sitemap.xml</div>
+      <div class="file-size">124 KB</div>
+      <div class="file-urls">3,847 URLs detected</div>
+      <span class="status-badge st-done">Done ✓</span>
+      <button class="btn btn-outline" style="font-size:10px;padding:3px 8px;">⬇ CSV</button>
+    </div>
+    <div class="file-row">
+      <div class="file-icon">📄</div>
+      <div class="file-name">shop-sitemap.xml</div>
+      <div class="file-size">89 KB</div>
+      <div class="file-urls">2,140 URLs detected</div>
+      <span class="status-badge st-done">Done ✓</span>
+      <button class="btn btn-outline" style="font-size:10px;padding:3px 8px;">⬇ CSV</button>
+    </div>
+    <div class="file-row">
+      <div class="file-icon">📄</div>
+      <div class="file-name">ewater-sitemap-index.xml</div>
+      <div class="file-size">12 KB</div>
+      <div class="file-urls">4 sub-sitemaps / 892 URLs total</div>
+      <span class="status-badge st-processing">Processing…</span>
+    </div>
+    <div class="file-row">
+      <div class="file-icon">📄</div>
+      <div class="file-name">clientsite-sitemap.xml</div>
+      <div class="file-size">56 KB</div>
+      <div class="file-urls">1,234 URLs detected</div>
+      <span class="status-badge st-queued">Queued</span>
+    </div>
+    <div class="file-row">
+      <div class="file-icon">📄</div>
+      <div class="file-name">blog-sitemap.xml.gz</div>
+      <div class="file-size">34 KB (compressed)</div>
+      <div class="file-urls">,</div>
+      <span class="status-badge st-queued">Queued</span>
+    </div>
+  </div>
+
+  <!-- PROGRESS -->
+  <div class="progress-section">
+    <div class="ps-title">
+      <span>Batch Progress</span>
+      <span style="font-size:13px;color:var(--primary);font-weight:700;">2 of 5 complete</span>
+    </div>
+    <div class="progress-bar-bg">
+      <div class="progress-bar-fill" style="width:40%"></div>
+    </div>
+    <div class="progress-stats">
+      <span>Files done: <span class="ps-num">2</span></span>
+      <span>Processing: <span class="ps-num">1</span></span>
+      <span>Queued: <span class="ps-num">2</span></span>
+      <span>Total URLs: <span class="ps-num">12,113</span></span>
+      <span>Est. time remaining: <span class="ps-num">~1m 20s</span></span>
+    </div>
+  </div>
+
+  <!-- BATCH ACTIONS -->
+  <div class="batch-actions">
+    <button class="btn btn-primary">📊 Convert All to CSV</button>
+    <button class="btn btn-outline">🔍 Analyze All</button>
+    <button class="btn btn-outline">🔀 Merge All</button>
+    <button class="btn btn-outline" style="margin-left:auto;">⏸ Pause</button>
+    <button class="btn btn-outline" style="color:var(--danger);border-color:rgba(239,68,68,0.3);">✕ Cancel All</button>
+  </div>
+
+  <!-- RESULTS (after completion) -->
+  <div class="results-grid">
+    <div class="result-card">
+      <div class="rc-label">Files Processed</div>
+      <div class="rc-val primary">5</div>
+      <div class="rc-sub">of 5 total</div>
+    </div>
+    <div class="result-card">
+      <div class="rc-label">Total URLs</div>
+      <div class="rc-val primary">12,113</div>
+      <div class="rc-sub">across all sitemaps</div>
+    </div>
+    <div class="result-card">
+      <div class="rc-label">CSV Files Generated</div>
+      <div class="rc-val success">5</div>
+      <div class="rc-sub">ready to download</div>
+    </div>
+    <div class="result-card">
+      <div class="rc-label">Processing Time</div>
+      <div class="rc-val">3m 42s</div>
+      <div class="rc-sub">total batch duration</div>
+    </div>
+  </div>
+
+  <!-- DOWNLOAD -->
+  <div class="download-section">
+    <div class="ds-icon">📦</div>
+    <div class="ds-text">
+      <div class="ds-title">Batch Complete, Download Your Files</div>
+      <div class="ds-sub">5 CSV files + combined analytics report ready. Download as a single ZIP file or individually.</div>
+    </div>
+    <div class="ds-actions">
+      <button class="btn btn-outline">Download CSV #1</button>
+      <button class="btn btn-success">⬇ Download All (ZIP)</button>
+    </div>
+  </div>
+
+  <!-- OPERATION LOG -->
+  <div class="log-section">
+    <div style="padding:12px 18px;border-bottom:1px solid var(--border);background:var(--surface2);">
+      <div style="font-size:13px;font-weight:600;color:var(--ink);">Bulk Operation Log</div>
+    </div>
+    <div class="log-item">
+      <div class="log-time">09:14:22</div>
+      <div class="log-msg"><span class="log-ok">✓</span> example-sitemap.xml, 3,847 URLs extracted · CSV generated (example-sitemap.csv, 892 KB)</div>
+    </div>
+    <div class="log-item">
+      <div class="log-time">09:13:47</div>
+      <div class="log-msg"><span class="log-ok">✓</span> shop-sitemap.xml, 2,140 URLs extracted · CSV generated (shop-sitemap.csv, 412 KB)</div>
+    </div>
+    <div class="log-item">
+      <div class="log-time">09:13:22</div>
+      <div class="log-msg"><span class="log-info">●</span> ewater-sitemap-index.xml, Sitemap index detected, fetching 4 sub-sitemaps…</div>
+    </div>
+    <div class="log-item">
+      <div class="log-time">09:12:55</div>
+      <div class="log-msg"><span class="log-info">●</span> batch started, 5 files queued · 50 concurrent threads</div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

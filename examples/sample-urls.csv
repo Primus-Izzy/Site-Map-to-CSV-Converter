@@ -1,0 +1,15 @@
+URL,Last Modified,Change Frequency,Priority
+https://example.com/,2024-01-15,daily,1.0
+https://example.com/about,2024-01-14,weekly,0.8
+https://example.com/services,2024-01-15,daily,0.9
+https://example.com/services/web-design,2024-01-10,weekly,0.7
+https://example.com/services/seo,2024-01-12,weekly,0.7
+https://example.com/portfolio,2024-01-15,weekly,0.8
+https://example.com/portfolio/project-1,2024-01-01,never,0.6
+https://example.com/portfolio/project-2,2024-01-05,never,0.6
+https://example.com/blog,2024-01-15,daily,0.8
+https://example.com/blog/article-1,2024-01-14,never,0.6
+https://example.com/blog/article-2,2024-01-13,never,0.6
+https://example.com/contact,2024-01-01,monthly,0.5
+https://example.com/terms,2023-12-01,yearly,0.3
+https://example.com/privacy,2023-12-01,yearly,0.3

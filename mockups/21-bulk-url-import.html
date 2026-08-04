@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bulk URL to Sitemap Generator, Site Map to CSV Converter</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --bg: #F8F9FF; --surface: #FFFFFF; --surface2: #EEF2FF; --primary: #6366F1; --primary-dark: #4F46E5; --primary-light: #E0E7FF; --accent: #8B5CF6; --success: #22C55E; --warning: #F59E0B; --danger: #EF4444; --ink: #1E1B4B; --ink2: #374151; --ink3: #6B7280; --border: #C7D2FE; --radius: 8px; }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .topnav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 32px; display: flex; align-items: center; gap: 16px; height: 52px; }
+  .nav-logo { font-weight: 800; font-size: 15px; color: var(--primary); text-decoration: none; }
+  .nav-sep { color: var(--ink3); }
+  .nav-page { font-size: 13px; color: var(--ink3); }
+  .nav-back { margin-left: auto; font-size: 12px; color: var(--primary); text-decoration: none; font-weight: 600; padding: 5px 12px; border: 1px solid var(--border); border-radius: var(--radius); transition: background 0.2s; }
+  .nav-back:hover { background: var(--primary-light); }
+  .page-hero { background: linear-gradient(135deg, #1E1B4B 0%, #312E81 100%); padding: 48px 40px 40px; color: #fff; }
+  .hero-kicker { font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #A5B4FC; margin-bottom: 8px; }
+  .hero-title { font-size: 30px; font-weight: 800; margin-bottom: 8px; }
+  .hero-sub { font-size: 14px; color: rgba(255,255,255,0.8); max-width: 560px; line-height: 1.6; }
+  .hero-use-cases { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+  .use-case { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: var(--radius); padding: 7px 14px; font-size: 12px; color: rgba(255,255,255,0.85); }
+  .main-layout { max-width: 1100px; margin: 0 auto; padding: 32px 24px; display: grid; grid-template-columns: 1fr 340px; gap: 24px; }
+  .section-title { font-size: 16px; font-weight: 700; color: var(--ink); margin-bottom: 12px; }
+  .section-gap { margin-bottom: 28px; }
+  .upload-zone { background: var(--surface); border: 2px dashed var(--border); border-radius: 12px; padding: 40px; text-align: center; transition: all 0.2s; cursor: pointer; margin-bottom: 20px; }
+  .upload-zone:hover { border-color: var(--primary); background: var(--primary-light); }
+  .upload-icon { font-size: 48px; margin-bottom: 12px; }
+  .upload-title { font-size: 17px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+  .upload-sub { font-size: 13px; color: var(--ink3); }
+  .upload-formats { display: flex; gap: 8px; justify-content: center; margin-top: 14px; }
+  .fmt-tag { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 10px; font-size: 11px; font-weight: 600; color: var(--primary); }
+  .or-divider { text-align: center; font-size: 12px; color: var(--ink3); margin: 12px 0; }
+  .paste-area { width: 100%; height: 120px; padding: 12px; border: 1.5px solid var(--border); border-radius: var(--radius); font-size: 13px; font-family: 'Inter', sans-serif; resize: vertical; outline: none; color: var(--ink); transition: border-color 0.2s; }
+  .paste-area:focus { border-color: var(--primary); }
+
+  /* PROCESSING RESULTS */
+  .results-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 22px; margin-bottom: 20px; }
+  .stats-mini { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
+  .stat-mini { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; text-align: center; }
+  .stat-mini-num { font-size: 20px; font-weight: 800; display: block; }
+  .stat-mini-label { font-size: 10px; color: var(--ink3); }
+  .url-sample { background: #1E1B4B; border-radius: var(--radius); padding: 14px; font-family: monospace; font-size: 11px; color: #A5B4FC; line-height: 1.8; margin-bottom: 16px; max-height: 140px; overflow-y: auto; }
+  .url-ok { color: #86EFAC; }
+  .url-dup { color: #FCD34D; }
+  .url-bad { color: #FCA5A5; }
+
+  /* METADATA SETTINGS */
+  .meta-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 22px; }
+  .meta-title { font-size: 15px; font-weight: 700; color: var(--ink); margin-bottom: 16px; }
+  .meta-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .form-group { display: flex; flex-direction: column; gap: 4px; }
+  .form-label { font-size: 11px; font-weight: 600; color: var(--ink2); text-transform: uppercase; }
+  .form-select { padding: 9px 12px; border: 1.5px solid var(--border); border-radius: var(--radius); font-size: 13px; font-family: 'Inter', sans-serif; color: var(--ink); outline: none; cursor: pointer; background: var(--surface); transition: border-color 0.2s; }
+  .form-select:focus { border-color: var(--primary); }
+
+  /* SIDEBAR */
+  .sidebar { display: flex; flex-direction: column; gap: 18px; }
+  .sidebar-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 20px; }
+  .sidebar-title { font-size: 14px; font-weight: 700; color: var(--ink); margin-bottom: 14px; }
+  .download-list { display: flex; flex-direction: column; gap: 8px; }
+  .dl-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); transition: border-color 0.2s; cursor: pointer; }
+  .dl-item:hover { border-color: var(--primary); }
+  .dl-icon { font-size: 20px; }
+  .dl-name { font-size: 13px; font-weight: 600; color: var(--ink); flex: 1; }
+  .dl-size { font-size: 11px; color: var(--ink3); }
+  .info-list { display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--ink2); }
+  .info-item { display: flex; align-items: flex-start; gap: 8px; }
+  .btn-generate { width: 100%; padding: 12px; background: var(--primary); color: #fff; border: none; border-radius: var(--radius); font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 16px; transition: background 0.2s; }
+  .btn-generate:hover { background: var(--primary-dark); }
+</style>
+</head>
+<body>
+<nav class="topnav">
+  <a class="nav-logo" href="index.html">🗺️ Sitemap CSV</a>
+  <span class="nav-sep">/</span>
+  <span class="nav-page">Bulk URL Import</span>
+  <a class="nav-back" href="index.html">Back to Gallery</a>
+</nav>
+<div class="page-hero">
+  <div class="hero-kicker">Screen 21</div>
+  <h1 class="hero-title">Bulk URL to Sitemap Generator</h1>
+  <p class="hero-sub">Import up to 50,000 URLs via CSV, Excel, or paste. We clean, deduplicate, validate, and generate a properly formatted sitemap XML with auto-splitting at the 50,000 URL limit.</p>
+  <div class="hero-use-cases">
+    <span class="use-case">CMS migration</span>
+    <span class="use-case">Deleted sitemap recovery</span>
+    <span class="use-case">Legacy site import</span>
+    <span class="use-case">Manual URL lists</span>
+  </div>
+</div>
+<div class="main-layout">
+  <div>
+    <!-- UPLOAD -->
+    <div class="section-gap">
+      <div class="section-title">Step 1: Import Your URLs</div>
+      <div class="upload-zone">
+        <div class="upload-icon">📂</div>
+        <div class="upload-title">Drop your file here or click to browse</div>
+        <div class="upload-sub">CSV, Excel (.xlsx), or plain text. One URL per row.</div>
+        <div class="upload-formats">
+          <span class="fmt-tag">CSV</span>
+          <span class="fmt-tag">Excel</span>
+          <span class="fmt-tag">TXT</span>
+        </div>
+      </div>
+      <div class="or-divider">or paste URLs directly</div>
+      <textarea class="paste-area" placeholder="https://example.com/blog/article-1/
+https://example.com/blog/article-2/
+https://example.com/category/seo/
+(paste one URL per line)"></textarea>
+    </div>
+
+    <!-- RESULTS -->
+    <div class="section-gap">
+      <div class="section-title">Step 2: Processing Results (10,247 URLs imported)</div>
+      <div class="results-card">
+        <div class="stats-mini">
+          <div class="stat-mini"><span class="stat-mini-num" style="color:var(--primary);">10,247</span><span class="stat-mini-label">Total Imported</span></div>
+          <div class="stat-mini"><span class="stat-mini-num" style="color:var(--success);">9,814</span><span class="stat-mini-label">Valid URLs</span></div>
+          <div class="stat-mini"><span class="stat-mini-num" style="color:var(--warning);">287</span><span class="stat-mini-label">Duplicates Removed</span></div>
+          <div class="stat-mini"><span class="stat-mini-num" style="color:var(--danger);">146</span><span class="stat-mini-label">Invalid Format</span></div>
+        </div>
+        <div class="url-sample">
+<span class="url-ok">✓ https://example.com/blog/seo-guide-2026/</span>
+<span class="url-ok">✓ https://example.com/blog/technical-seo-basics/</span>
+<span class="url-dup">⚠ https://example.com/blog/seo-guide-2026/ (duplicate, removed)</span>
+<span class="url-ok">✓ https://example.com/category/seo/</span>
+<span class="url-bad">✕ example.com/missing-protocol (missing https://, fixed)</span>
+<span class="url-ok">✓ https://example.com/blog/article-247/</span>
+<span class="url-bad">✕ javascript:void(0) (invalid URL, removed)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- METADATA -->
+    <div class="section-gap">
+      <div class="section-title">Step 3: Set Default Metadata</div>
+      <div class="meta-card">
+        <div class="meta-row">
+          <div class="form-group"><label class="form-label">Default changefreq</label><select class="form-select"><option>weekly</option><option>daily</option><option>monthly</option><option>yearly</option></select></div>
+          <div class="form-group"><label class="form-label">Default priority</label><select class="form-select"><option>0.8</option><option>1.0</option><option>0.6</option><option>0.5</option><option>0.4</option></select></div>
+        </div>
+        <div class="meta-row">
+          <div class="form-group"><label class="form-label">Blog posts (/blog/*) priority</label><select class="form-select"><option>0.7</option><option>0.8</option><option>0.6</option><option>0.5</option></select></div>
+          <div class="form-group"><label class="form-label">Category pages (/category/*) priority</label><select class="form-select"><option>0.9</option><option>1.0</option><option>0.8</option><option>0.7</option></select></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;padding:12px;background:var(--surface2);border-radius:var(--radius);font-size:13px;color:var(--ink2);">
+          <input type="checkbox" checked style="accent-color:var(--primary);" />
+          <span>Auto-split into multiple sitemaps when exceeding 50,000 URLs and generate sitemap index file</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <div class="sidebar-card">
+      <div class="sidebar-title">Download Output</div>
+      <div class="download-list">
+        <div class="dl-item"><span class="dl-icon">🗺️</span><div><div class="dl-name">sitemap-1.xml</div><div style="font-size:11px;color:var(--ink3);">1-9,814 URLs</div></div><span class="dl-size">2.8MB</span></div>
+        <div class="dl-item"><span class="dl-icon">📋</span><div><div class="dl-name">sitemap-index.xml</div><div style="font-size:11px;color:var(--ink3);">Index referencing all files</div></div><span class="dl-size">1.2KB</span></div>
+        <div class="dl-item"><span class="dl-icon">📊</span><div><div class="dl-name">cleaned-urls.csv</div><div style="font-size:11px;color:var(--ink3);">Valid URLs only</div></div><span class="dl-size">890KB</span></div>
+        <div class="dl-item"><span class="dl-icon">⚠️</span><div><div class="dl-name">removed-urls.csv</div><div style="font-size:11px;color:var(--ink3);">Duplicates and invalid</div></div><span class="dl-size">42KB</span></div>
+      </div>
+      <button class="btn-generate">Generate Sitemap</button>
+    </div>
+
+    <div class="sidebar-card">
+      <div class="sidebar-title">Common Use Cases</div>
+      <div class="info-list">
+        <div class="info-item">🔄 Migrating from one CMS to another: export URL list, generate sitemap for new domain.</div>
+        <div class="info-item">🆘 Recovering a deleted sitemap: upload your old CSV export to rebuild instantly.</div>
+        <div class="info-item">📁 Legacy sites with no CMS: manual URL list becomes a proper sitemap in seconds.</div>
+        <div class="info-item">🏭 Large e-commerce: import 10,000+ product URLs and set priority rules by URL pattern.</div>
+      </div>
+    </div>
+
+    <div class="sidebar-card">
+      <div class="sidebar-title">Auto-Split Rules</div>
+      <div class="info-list">
+        <div class="info-item">✅ Sitemaps split automatically at 50,000 URLs per file.</div>
+        <div class="info-item">✅ Each file kept under 50MB uncompressed.</div>
+        <div class="info-item">✅ Sitemap index file generated automatically listing all split files.</div>
+        <div class="info-item">✅ Submit just the index file to Google Search Console.</div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

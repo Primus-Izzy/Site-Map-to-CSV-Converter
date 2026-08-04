@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Google Search Console Sitemap Management, Site Map to CSV Converter</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #F8F9FF; --surface: #FFFFFF; --surface2: #EEF2FF;
+    --primary: #6366F1; --primary-dark: #4F46E5; --primary-light: #E0E7FF;
+    --accent: #8B5CF6; --success: #22C55E; --warning: #F59E0B; --danger: #EF4444;
+    --ink: #1E1B4B; --ink2: #374151; --ink3: #6B7280;
+    --border: #C7D2FE; --radius: 8px;
+  }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .topnav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 32px; display: flex; align-items: center; gap: 16px; height: 52px; }
+  .nav-logo { font-weight: 800; font-size: 15px; color: var(--primary); text-decoration: none; }
+  .nav-sep { color: var(--ink3); }
+  .nav-page { font-size: 13px; color: var(--ink3); }
+  .nav-back { margin-left: auto; font-size: 12px; color: var(--primary); text-decoration: none; font-weight: 600; padding: 5px 12px; border: 1px solid var(--border); border-radius: var(--radius); transition: background 0.2s; }
+  .nav-back:hover { background: var(--primary-light); }
+
+  .page-hero { background: linear-gradient(135deg, #1E1B4B 0%, #4285F4 100%); padding: 48px 40px 40px; color: #fff; }
+  .hero-kicker { font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #93C5FD; margin-bottom: 8px; }
+  .hero-title { font-size: 30px; font-weight: 800; margin-bottom: 8px; }
+  .hero-sub { font-size: 14px; color: rgba(255,255,255,0.8); max-width: 560px; line-height: 1.6; }
+  .hero-connected { display: inline-flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); border-radius: var(--radius); padding: 10px 16px; margin-top: 18px; font-size: 13px; }
+  .gsc-dot { width: 8px; height: 8px; border-radius: 50%; background: #4ADE80; }
+
+  .main-wrap { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+  .section-title { font-size: 18px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+  .section-sub { font-size: 13px; color: var(--ink3); margin-bottom: 18px; }
+  .section-gap { margin-bottom: 40px; }
+
+  /* GSC SITEMAPS TABLE */
+  .gsc-table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .gsc-table th { background: #1E1B4B; color: #A5B4FC; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; padding: 12px 16px; text-align: left; }
+  .gsc-table td { font-size: 13px; padding: 13px 16px; border-bottom: 1px solid #F0F0FF; vertical-align: middle; }
+  .gsc-table tr:last-child td { border-bottom: none; }
+  .gsc-table tr:hover td { background: #F8F9FF; }
+  .sitemap-path { font-family: 'Courier New', monospace; font-size: 12px; color: var(--primary); }
+  .status-ok { color: var(--success); font-weight: 600; }
+  .status-error { color: var(--danger); font-weight: 600; }
+  .status-pending { color: var(--warning); font-weight: 600; }
+  .submit-btn { font-size: 12px; font-weight: 600; color: var(--primary); border: 1px solid var(--primary); background: none; padding: 4px 12px; border-radius: var(--radius); cursor: pointer; transition: all 0.2s; }
+  .submit-btn:hover { background: var(--primary-light); }
+
+  /* INDEX GAP ANALYSIS */
+  .gap-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 24px; margin-bottom: 24px; }
+  .gap-title { font-size: 15px; font-weight: 700; color: var(--ink); margin-bottom: 14px; display: flex; align-items: center; gap: 10px; }
+  .gap-alert { display: flex; align-items: flex-start; gap: 14px; background: rgba(239,68,68,0.05); border: 1px solid rgba(239,68,68,0.2); border-radius: var(--radius); padding: 14px 18px; margin-bottom: 16px; }
+  .gap-icon { font-size: 22px; flex-shrink: 0; }
+  .gap-msg { font-size: 14px; color: var(--ink2); line-height: 1.6; }
+  .gap-msg strong { color: var(--danger); }
+  .gap-bar-section { }
+  .gap-bar-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .gap-bar-label { font-size: 12px; color: var(--ink2); width: 180px; flex-shrink: 0; }
+  .gap-bar-track { flex: 1; height: 12px; background: #EEF2FF; border-radius: 999px; overflow: hidden; }
+  .gap-bar-fill { height: 100%; border-radius: 999px; }
+  .gap-bar-count { font-size: 12px; font-weight: 700; min-width: 48px; text-align: right; }
+
+  /* REASONS TABLE */
+  .reasons-list { display: flex; flex-direction: column; gap: 12px; }
+  .reason-card { display: flex; align-items: flex-start; gap: 14px; background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 16px 20px; transition: border-color 0.2s; }
+  .reason-card:hover { border-color: var(--primary); }
+  .reason-icon { font-size: 20px; flex-shrink: 0; }
+  .reason-title { font-size: 14px; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
+  .reason-desc { font-size: 13px; color: var(--ink3); line-height: 1.5; }
+  .reason-count { margin-left: auto; font-size: 22px; font-weight: 800; flex-shrink: 0; }
+  .rc-red { color: var(--danger); }
+  .rc-warn { color: var(--warning); }
+  .rc-blue { color: #3B82F6; }
+  .action-link { font-size: 12px; color: var(--primary); font-weight: 500; text-decoration: none; margin-top: 6px; display: inline-block; }
+
+  /* INPUT SECTION */
+  .submit-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 24px; margin-bottom: 28px; }
+  .submit-title { font-size: 15px; font-weight: 700; color: var(--ink); margin-bottom: 14px; }
+  .submit-row { display: flex; gap: 10px; }
+  .url-input { flex: 1; padding: 10px 14px; border: 1.5px solid var(--border); border-radius: var(--radius); font-size: 13px; font-family: 'Inter', sans-serif; color: var(--ink); outline: none; transition: border-color 0.2s; }
+  .url-input:focus { border-color: var(--primary); }
+  .btn-submit { padding: 10px 20px; background: var(--primary); color: #fff; border: none; border-radius: var(--radius); font-size: 14px; font-weight: 600; cursor: pointer; transition: background 0.2s; white-space: nowrap; }
+  .btn-submit:hover { background: var(--primary-dark); }
+</style>
+</head>
+<body>
+<nav class="topnav">
+  <a class="nav-logo" href="index.html">🗺️ Sitemap CSV</a>
+  <span class="nav-sep">/</span>
+  <span class="nav-page">GSC Sitemap Management</span>
+  <a class="nav-back" href="index.html">Back to Gallery</a>
+</nav>
+
+<div class="page-hero">
+  <div class="hero-kicker">Screen 15</div>
+  <h1 class="hero-title">Google Search Console Sitemap Management</h1>
+  <p class="hero-sub">Submit sitemaps directly to GSC from our tool. Pull indexed vs submitted URL counts. See errors Google has flagged. Understand why pages in your sitemap are not indexed.</p>
+  <div class="hero-connected"><span class="gsc-dot"></span>Connected to GSC as example.com. Last sync: 8 minutes ago.</div>
+</div>
+
+<div class="main-wrap">
+
+  <!-- SUBMIT FORM -->
+  <div class="submit-card">
+    <div class="submit-title">Submit Sitemap to Google Search Console</div>
+    <div class="submit-row">
+      <input class="url-input" type="url" value="https://example.com/sitemap.xml" />
+      <button class="btn-submit">Submit to GSC</button>
+    </div>
+  </div>
+
+  <!-- GSC SITEMAPS TABLE -->
+  <div class="section-gap">
+    <div class="section-title">Submitted Sitemaps</div>
+    <div class="section-sub">All sitemaps submitted to Google Search Console for example.com.</div>
+    <table class="gsc-table">
+      <thead><tr><th>Sitemap URL</th><th>Type</th><th>Status</th><th>Submitted</th><th>Discovered</th><th>Indexed</th><th>Action</th></tr></thead>
+      <tbody>
+        <tr><td><span class="sitemap-path">/sitemap.xml</span></td><td>Sitemap Index</td><td><span class="status-ok">Success</span></td><td>May 1, 2026</td><td>2,847</td><td>1,940</td><td><button class="submit-btn">Resubmit</button></td></tr>
+        <tr><td><span class="sitemap-path">/post-sitemap.xml</span></td><td>XML Sitemap</td><td><span class="status-ok">Success</span></td><td>May 1, 2026</td><td>1,240</td><td>1,180</td><td><button class="submit-btn">Resubmit</button></td></tr>
+        <tr><td><span class="sitemap-path">/page-sitemap.xml</span></td><td>XML Sitemap</td><td><span class="status-ok">Success</span></td><td>May 1, 2026</td><td>84</td><td>79</td><td><button class="submit-btn">Resubmit</button></td></tr>
+        <tr><td><span class="sitemap-path">/category-sitemap.xml</span></td><td>XML Sitemap</td><td><span class="status-error">Has Errors</span></td><td>Apr 15, 2026</td><td>47</td><td>31</td><td><button class="submit-btn">Fix Errors</button></td></tr>
+        <tr><td><span class="sitemap-path">/image-sitemap.xml</span></td><td>Image Sitemap</td><td><span class="status-pending">Pending</span></td><td>May 20, 2026</td><td>-</td><td>-</td><td><button class="submit-btn">Check Status</button></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- INDEX GAP -->
+  <div class="section-gap">
+    <div class="gap-card">
+      <div class="gap-title">📊 Index Coverage Gap Analysis</div>
+      <div class="gap-alert">
+        <span class="gap-icon">⚠️</span>
+        <div class="gap-msg">Your sitemap has <strong>2,847 URLs</strong> but GSC shows only <strong>1,940 indexed</strong>. These 907 pages are in your sitemap but not indexed by Google. Here is a breakdown of the most likely reasons.</div>
+      </div>
+      <div class="gap-bar-section">
+        <div class="gap-bar-row"><span class="gap-bar-label">Indexed by Google</span><div class="gap-bar-track"><div class="gap-bar-fill" style="width:68%;background:var(--success);"></div></div><span class="gap-bar-count" style="color:var(--success);">1,940</span></div>
+        <div class="gap-bar-row"><span class="gap-bar-label">Crawled, not indexed</span><div class="gap-bar-track"><div class="gap-bar-fill" style="width:14%;background:var(--warning);"></div></div><span class="gap-bar-count" style="color:var(--warning);">398</span></div>
+        <div class="gap-bar-row"><span class="gap-bar-label">Discovered, not crawled</span><div class="gap-bar-track"><div class="gap-bar-fill" style="width:9%;background:var(--danger);"></div></div><span class="gap-bar-count" style="color:var(--danger);">264</span></div>
+        <div class="gap-bar-row"><span class="gap-bar-label">Duplicate without canonical</span><div class="gap-bar-track"><div class="gap-bar-fill" style="width:6%;background:#3B82F6;"></div></div><span class="gap-bar-count" style="color:#3B82F6;">170</span></div>
+        <div class="gap-bar-row"><span class="gap-bar-label">Crawl anomaly</span><div class="gap-bar-track"><div class="gap-bar-fill" style="width:3%;background:#9CA3AF;"></div></div><span class="gap-bar-count" style="color:#9CA3AF;">75</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- REASONS -->
+  <div class="section-gap">
+    <div class="section-title">Why These 907 Pages Are Not Indexed</div>
+    <div class="section-sub">Based on GSC data and our own analysis of your site.</div>
+    <div class="reasons-list">
+      <div class="reason-card"><span class="reason-icon">📄</span><div><div class="reason-title">Thin content (under 300 words)</div><div class="reason-desc">Google determined these pages do not have enough unique, valuable content to merit indexing. Common on tag archives and author pages.</div><a class="action-link" href="#">See affected pages</a></div><span class="reason-count rc-warn">398</span></div>
+      <div class="reason-card"><span class="reason-icon">🐢</span><div><div class="reason-title">Discovered but not yet crawled</div><div class="reason-desc">Google knows these pages exist (via sitemap or links) but has not crawled them yet. May indicate limited crawl budget for your site.</div><a class="action-link" href="#">Request indexing via API</a></div><span class="reason-count rc-warn">264</span></div>
+      <div class="reason-card"><span class="reason-icon">👯</span><div><div class="reason-title">Duplicate content without canonical tag</div><div class="reason-desc">These pages have very similar content to other indexed pages. Google chose to index only one version. Add canonical tags to consolidate.</div><a class="action-link" href="#">View duplicate groups</a></div><span class="reason-count rc-blue">170</span></div>
+      <div class="reason-card"><span class="reason-icon">💥</span><div><div class="reason-title">Crawl anomaly</div><div class="reason-desc">Google encountered errors when trying to crawl these pages (timeouts, server errors). Check your server logs for these URLs.</div><a class="action-link" href="#">See crawl errors</a></div><span class="reason-count rc-red">75</span></div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

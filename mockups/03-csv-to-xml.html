@@ -1,0 +1,402 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CSV to XML Converter, Sitemap Toolkit</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #F8F9FF; --surface: #FFFFFF; --surface2: #EEF2FF;
+    --primary: #6366F1; --primary-dark: #4F46E5; --primary-light: #E0E7FF;
+    --accent: #8B5CF6; --accent2: #A78BFA;
+    --success: #22C55E; --warning: #F59E0B; --danger: #EF4444; --info: #3B82F6;
+    --ink: #1E1B4B; --ink2: #4338CA; --ink3: #7C3AED;
+    --border: #C7D2FE; --radius: 8px;
+  }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+
+  .topnav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 40px; height: 60px; display: flex; align-items: center; gap: 32px; position: sticky; top: 0; z-index: 100; box-shadow: 0 1px 8px rgba(99,102,241,0.08); }
+  .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+  .logo-icon { width: 32px; height: 32px; background: linear-gradient(135deg, var(--primary), var(--accent)); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .logo-text { font-size: 15px; font-weight: 700; color: var(--ink); }
+  .logo-text span { color: var(--primary); }
+  .nav-links { display: flex; gap: 4px; flex: 1; }
+  .nav-link { padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 500; color: #6B7280; text-decoration: none; transition: all 0.15s; cursor: pointer; }
+  .nav-link:hover { background: var(--surface2); color: var(--primary); }
+  .nav-link.active { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+  .btn { padding: 7px 16px; border-radius: var(--radius); font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-primary { background: var(--primary); color: white; box-shadow: 0 2px 8px rgba(99,102,241,0.3); }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--ink); }
+  .btn-success { background: var(--success); color: white; box-shadow: 0 2px 8px rgba(34,197,94,0.3); }
+
+  .page-wrapper { max-width: 1200px; margin: 0 auto; padding: 36px 40px; }
+  .page-header { margin-bottom: 28px; display: flex; align-items: flex-start; justify-content: space-between; }
+  .page-title { font-size: 24px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+  .page-sub { font-size: 14px; color: #6B7280; }
+
+  /* MAIN LAYOUT */
+  .main-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .left-col { display: flex; flex-direction: column; gap: 20px; }
+  .right-col { display: flex; flex-direction: column; gap: 20px; }
+
+  /* CARD */
+  .card { background: white; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+  .card-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .card-title { font-size: 14px; font-weight: 700; color: var(--ink); }
+  .card-sub { font-size: 12px; color: #6B7280; margin-top: 2px; }
+  .card-body { padding: 20px; }
+
+  /* UPLOAD ZONE */
+  .upload-zone { border: 2px dashed var(--border); border-radius: 10px; padding: 28px; text-align: center; cursor: pointer; transition: all 0.2s; }
+  .upload-zone:hover { border-color: var(--accent); background: var(--surface2); }
+  .upload-icon { font-size: 30px; margin-bottom: 10px; }
+  .upload-text { font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 4px; }
+  .upload-sub { font-size: 12px; color: #6B7280; }
+  .upload-sub strong { color: var(--accent); cursor: pointer; }
+
+  /* CSV PREVIEW TABLE */
+  .data-table-wrap { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .data-table { width: 100%; border-collapse: collapse; }
+  .data-table th { padding: 9px 12px; text-align: left; font-size: 11px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.6px; background: rgba(139,92,246,0.06); border-bottom: 1px solid var(--border); }
+  .data-table td { padding: 9px 12px; font-size: 12px; color: #374151; border-bottom: 1px solid rgba(199,210,254,0.3); }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: rgba(139,92,246,0.02); }
+  .url-cell { color: var(--primary); max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* COLUMN MAPPING */
+  .mapping-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(199,210,254,0.3); }
+  .mapping-row:last-child { border-bottom: none; }
+  .csv-col { font-size: 12px; font-weight: 600; color: var(--accent); background: rgba(139,92,246,0.08); border: 1px solid rgba(139,92,246,0.2); padding: 6px 10px; border-radius: 6px; text-align: center; }
+  .mapping-arrow { font-size: 16px; color: var(--border); }
+  .xml-select { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 12px; color: var(--ink); outline: none; cursor: pointer; }
+  .xml-select:focus { border-color: var(--primary); }
+  .mapping-req { font-size: 10px; font-weight: 600; padding: 2px 5px; border-radius: 4px; }
+  .req { background: rgba(239,68,68,0.1); color: var(--danger); }
+  .opt { background: rgba(107,114,128,0.1); color: #6B7280; }
+
+  /* VALIDATION RESULTS */
+  .validation-result { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 8px; margin-bottom: 10px; }
+  .validation-result.valid { background: rgba(34,197,94,0.08); border: 1px solid rgba(34,197,94,0.2); }
+  .validation-result.warning { background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.2); }
+  .val-icon { font-size: 20px; }
+  .val-info { flex: 1; }
+  .val-title { font-size: 13px; font-weight: 600; }
+  .val-title.valid { color: #16A34A; }
+  .val-title.warning { color: #D97706; }
+  .val-detail { font-size: 12px; color: #6B7280; margin-top: 2px; }
+  .val-count { font-size: 22px; font-weight: 700; font-family: monospace; }
+  .val-count.valid { color: var(--success); }
+  .val-count.warning { color: var(--warning); }
+
+  /* VALIDATION RULES */
+  .rules-toggle { display: flex; gap: 8px; }
+  .rule-btn { padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid var(--border); }
+  .rule-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+  .rule-btn:not(.active) { background: white; color: #6B7280; }
+
+  /* XML PREVIEW */
+  .xml-preview { background: #1E1B4B; border-radius: 10px; overflow: hidden; }
+  .xml-preview-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; background: rgba(255,255,255,0.05); border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .xml-preview-title { font-size: 12px; font-weight: 600; color: #A5B4FC; }
+  .xml-copy-btn { font-size: 11px; color: #A5B4FC; cursor: pointer; }
+  .xml-code { padding: 16px; font-family: 'Courier New', monospace; font-size: 12px; line-height: 1.7; overflow-x: auto; color: #C7D2FE; }
+  .xml-tag { color: #A5B4FC; }
+  .xml-val { color: #6EE7B7; }
+  .xml-attr { color: #FCD34D; }
+  .xml-comment { color: #64748B; }
+
+  /* DOWNLOAD SECTION */
+  .download-row { display: flex; gap: 10px; }
+  .download-btn-main { flex: 1; background: linear-gradient(135deg, var(--primary), var(--accent)); color: white; border: none; border-radius: 10px; padding: 13px 20px; font-size: 14px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 14px rgba(99,102,241,0.35); }
+  .download-btn-sec { background: white; border: 1px solid var(--border); color: var(--ink); border-radius: 10px; padding: 13px 16px; font-size: 13px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+  .download-btn-sec:hover { border-color: var(--primary); color: var(--primary); }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <a href="index.html" class="logo">
+    <div class="logo-icon">🗺️</div>
+    <div class="logo-text">Sitemap<span>CSV</span></div>
+  </a>
+  <div class="nav-links">
+    <a class="nav-link" href="01-converter.html">Converter</a>
+    <a class="nav-link" href="02-analytics.html">Analytics</a>
+    <a class="nav-link active" href="03-csv-to-xml.html">CSV → XML</a>
+    <a class="nav-link" href="04-compare.html">Compare</a>
+    <a class="nav-link" href="05-merger.html">Merger</a>
+    <a class="nav-link" style="color:#D97706">Bulk (Soon)</a>
+  </div>
+  <div style="display:flex;gap:8px">
+    <button class="btn btn-outline">Help</button>
+    <button class="btn btn-primary">+ Upload CSV</button>
+  </div>
+</nav>
+
+<div class="page-wrapper">
+  <div class="page-header">
+    <div>
+      <div class="page-title">CSV → XML Sitemap Converter</div>
+      <div class="page-sub">Upload a CSV file and convert it back to a valid XML sitemap with column mapping and validation</div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <div class="rules-toggle">
+        <button class="rule-btn active">Strict Mode</button>
+        <button class="rule-btn">Lenient Mode</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="main-layout">
+
+    <!-- LEFT COLUMN -->
+    <div class="left-col">
+
+      <!-- UPLOAD -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Upload CSV File</div>
+            <div class="card-sub">Accepts .csv files exported from Screaming Frog, GSC, or our tool</div>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="upload-zone">
+            <div class="upload-icon">📊</div>
+            <div class="upload-text">Drop your CSV file here</div>
+            <div class="upload-sub">or <strong>click to browse</strong> · Accepts .csv files up to 50MB</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CSV PREVIEW -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">CSV Preview, First 5 Rows</div>
+          <div style="font-size:12px;color:#6B7280">urls-export-2026.csv · 2,847 rows</div>
+        </div>
+        <div style="padding:14px;overflow-x:auto">
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Address</th>
+                  <th>Modified</th>
+                  <th>Freq</th>
+                  <th>Prio</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="url-cell">https://mysite.com/</td>
+                  <td style="font-size:11px;white-space:nowrap">2026-05-20</td>
+                  <td style="font-size:11px">daily</td>
+                  <td style="font-size:11px;font-weight:600;color:var(--success)">1.0</td>
+                  <td><span style="font-size:10px;background:rgba(34,197,94,0.1);color:var(--success);padding:2px 6px;border-radius:4px;font-weight:600">200</span></td>
+                </tr>
+                <tr>
+                  <td class="url-cell">https://mysite.com/blog/seo-tips/</td>
+                  <td style="font-size:11px;white-space:nowrap">2026-05-18</td>
+                  <td style="font-size:11px">weekly</td>
+                  <td style="font-size:11px;font-weight:600;color:var(--primary)">0.8</td>
+                  <td><span style="font-size:10px;background:rgba(34,197,94,0.1);color:var(--success);padding:2px 6px;border-radius:4px;font-weight:600">200</span></td>
+                </tr>
+                <tr>
+                  <td class="url-cell">https://mysite.com/products/tool-pro/</td>
+                  <td style="font-size:11px;white-space:nowrap">2026-04-28</td>
+                  <td style="font-size:11px">weekly</td>
+                  <td style="font-size:11px;font-weight:600;color:var(--primary)">0.9</td>
+                  <td><span style="font-size:10px;background:rgba(34,197,94,0.1);color:var(--success);padding:2px 6px;border-radius:4px;font-weight:600">200</span></td>
+                </tr>
+                <tr>
+                  <td class="url-cell">https://mysite.com/about/</td>
+                  <td style="font-size:11px;white-space:nowrap">2026-03-15</td>
+                  <td style="font-size:11px">monthly</td>
+                  <td style="font-size:11px;font-weight:600;color:var(--warning)">0.7</td>
+                  <td><span style="font-size:10px;background:rgba(34,197,94,0.1);color:var(--success);padding:2px 6px;border-radius:4px;font-weight:600">200</span></td>
+                </tr>
+                <tr>
+                  <td class="url-cell">https://mysite.com/old-page/</td>
+                  <td style="font-size:11px;white-space:nowrap">2024-09-01</td>
+                  <td style="font-size:11px">,</td>
+                  <td style="font-size:11px;color:#9CA3AF">,</td>
+                  <td><span style="font-size:10px;background:rgba(245,158,11,0.1);color:var(--warning);padding:2px 6px;border-radius:4px;font-weight:600">301</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div style="padding:10px 20px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#6B7280">
+          <span>Showing 5 of 2,847 rows · 5 columns detected</span>
+          <span style="color:var(--primary);cursor:pointer;font-weight:500">View all rows →</span>
+        </div>
+      </div>
+
+      <!-- COLUMN MAPPING -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Column Mapping</div>
+            <div class="card-sub">Map CSV columns to XML sitemap fields</div>
+          </div>
+          <button class="btn btn-outline" style="font-size:12px;padding:5px 12px">Auto-detect</button>
+        </div>
+        <div style="padding:14px 20px">
+          <div style="display:grid;grid-template-columns:1fr auto 1fr auto;gap:8px;padding:8px 0;border-bottom:1px solid var(--border);font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase;letter-spacing:0.6px">
+            <span>CSV Column</span><span></span><span>XML Field</span><span>Required?</span>
+          </div>
+
+          <div class="mapping-row">
+            <div class="csv-col">Address</div>
+            <div class="mapping-arrow">→</div>
+            <select class="xml-select"><option selected>url / loc (required)</option></select>
+            <span class="mapping-req req">Required</span>
+          </div>
+
+          <div class="mapping-row">
+            <div class="csv-col">Modified</div>
+            <div class="mapping-arrow">→</div>
+            <select class="xml-select"><option selected>lastmod</option><option>, Skip ,</option></select>
+            <span class="mapping-req opt">Optional</span>
+          </div>
+
+          <div class="mapping-row">
+            <div class="csv-col">Freq</div>
+            <div class="mapping-arrow">→</div>
+            <select class="xml-select"><option selected>changefreq</option><option>, Skip ,</option></select>
+            <span class="mapping-req opt">Optional</span>
+          </div>
+
+          <div class="mapping-row">
+            <div class="csv-col">Prio</div>
+            <div class="mapping-arrow">→</div>
+            <select class="xml-select"><option selected>priority</option><option>, Skip ,</option></select>
+            <span class="mapping-req opt">Optional</span>
+          </div>
+
+          <div class="mapping-row">
+            <div class="csv-col">Status</div>
+            <div class="mapping-arrow">→</div>
+            <select class="xml-select"><option selected>, Skip (metadata only) ,</option></select>
+            <span class="mapping-req opt">Optional</span>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div class="right-col">
+
+      <!-- VALIDATION RESULTS -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Validation Results</div>
+          <div style="display:flex;gap:6px">
+            <button class="btn btn-outline" style="font-size:12px;padding:5px 12px">Re-validate</button>
+          </div>
+        </div>
+        <div style="padding:16px">
+          <div class="validation-result valid">
+            <span class="val-icon">✅</span>
+            <div class="val-info">
+              <div class="val-title valid">Valid URLs</div>
+              <div class="val-detail">Properly formatted, reachable http/https</div>
+            </div>
+            <div class="val-count valid">2,835</div>
+          </div>
+          <div class="validation-result warning">
+            <span class="val-icon">⚠️</span>
+            <div class="val-info">
+              <div class="val-title warning">Warnings (Missing Fields)</div>
+              <div class="val-detail">Required loc present but missing optional fields</div>
+            </div>
+            <div class="val-count warning">12</div>
+          </div>
+          <div style="background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.15);border-radius:8px;padding:12px 16px;display:flex;align-items:center;gap:12px">
+            <span style="font-size:20px">🚫</span>
+            <div style="flex:1">
+              <div style="font-size:13px;font-weight:600;color:var(--danger)">Invalid / Skipped</div>
+              <div style="font-size:12px;color:#6B7280;margin-top:2px">Malformed URLs, 301 redirects, relative paths</div>
+            </div>
+            <div style="font-size:22px;font-weight:700;color:var(--danger);font-family:monospace">0</div>
+          </div>
+          <div style="margin-top:14px;padding:10px 12px;background:var(--surface2);border-radius:8px;font-size:12px;color:#6B7280">
+            ℹ️ Strict mode: 301 redirect URLs will be excluded. Switch to <strong>Lenient</strong> to include them.
+          </div>
+        </div>
+      </div>
+
+      <!-- XML PREVIEW -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">XML Preview</div>
+          <div style="font-size:12px;color:#6B7280">First 6 entries of 2,835</div>
+        </div>
+        <div class="xml-preview">
+          <div class="xml-preview-header">
+            <span class="xml-preview-title">sitemap.xml output</span>
+            <span class="xml-copy-btn">📋 Copy XML</span>
+          </div>
+          <div class="xml-code">
+<span class="xml-comment">&lt;?xml version="1.0" encoding="UTF-8"?&gt;</span>
+<span class="xml-tag">&lt;urlset</span> <span class="xml-attr">xmlns</span>=<span class="xml-val">"http://www.sitemaps.org/schemas/sitemap/0.9"</span><span class="xml-tag">&gt;</span>
+
+  <span class="xml-tag">&lt;url&gt;</span>
+    <span class="xml-tag">&lt;loc&gt;</span><span class="xml-val">https://mysite.com/</span><span class="xml-tag">&lt;/loc&gt;</span>
+    <span class="xml-tag">&lt;lastmod&gt;</span><span class="xml-val">2026-05-20</span><span class="xml-tag">&lt;/lastmod&gt;</span>
+    <span class="xml-tag">&lt;changefreq&gt;</span><span class="xml-val">daily</span><span class="xml-tag">&lt;/changefreq&gt;</span>
+    <span class="xml-tag">&lt;priority&gt;</span><span class="xml-val">1.0</span><span class="xml-tag">&lt;/priority&gt;</span>
+  <span class="xml-tag">&lt;/url&gt;</span>
+
+  <span class="xml-tag">&lt;url&gt;</span>
+    <span class="xml-tag">&lt;loc&gt;</span><span class="xml-val">https://mysite.com/blog/seo-tips/</span><span class="xml-tag">&lt;/loc&gt;</span>
+    <span class="xml-tag">&lt;lastmod&gt;</span><span class="xml-val">2026-05-18</span><span class="xml-tag">&lt;/lastmod&gt;</span>
+    <span class="xml-tag">&lt;changefreq&gt;</span><span class="xml-val">weekly</span><span class="xml-tag">&lt;/changefreq&gt;</span>
+    <span class="xml-tag">&lt;priority&gt;</span><span class="xml-val">0.8</span><span class="xml-tag">&lt;/priority&gt;</span>
+  <span class="xml-tag">&lt;/url&gt;</span>
+
+  <span class="xml-tag">&lt;url&gt;</span>
+    <span class="xml-tag">&lt;loc&gt;</span><span class="xml-val">https://mysite.com/products/tool-pro/</span><span class="xml-tag">&lt;/loc&gt;</span>
+    <span class="xml-tag">&lt;lastmod&gt;</span><span class="xml-val">2026-04-28</span><span class="xml-tag">&lt;/lastmod&gt;</span>
+    <span class="xml-tag">&lt;changefreq&gt;</span><span class="xml-val">weekly</span><span class="xml-tag">&lt;/changefreq&gt;</span>
+    <span class="xml-tag">&lt;priority&gt;</span><span class="xml-val">0.9</span><span class="xml-tag">&lt;/priority&gt;</span>
+  <span class="xml-tag">&lt;/url&gt;</span>
+
+  <span class="xml-comment">  &lt;!-- ... 2,832 more URLs ... --&gt;</span>
+
+<span class="xml-tag">&lt;/urlset&gt;</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- GENERATE & DOWNLOAD -->
+      <div class="card">
+        <div class="card-body">
+          <div style="margin-bottom:14px">
+            <div style="font-size:13px;font-weight:700;color:var(--ink);margin-bottom:4px">Ready to Generate</div>
+            <div style="font-size:12px;color:#6B7280">2,835 valid URLs · Estimated file size: ~420 KB · Valid XML sitemap format</div>
+          </div>
+          <div class="download-row">
+            <button class="download-btn-main">🗺️ Generate Sitemap XML</button>
+            <button class="download-btn-sec">⬇ Download</button>
+          </div>
+          <div style="margin-top:12px;display:flex;gap:8px">
+            <button class="btn btn-outline" style="font-size:12px;flex:1;justify-content:center">📋 Copy to Clipboard</button>
+            <button class="btn btn-outline" style="font-size:12px;flex:1;justify-content:center">🔍 Validate Online</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+</div>
+
+</body>
+</html>

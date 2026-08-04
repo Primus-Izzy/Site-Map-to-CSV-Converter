@@ -1,0 +1,582 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Site Map to CSV Converter , Brand Guidelines</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',sans-serif;font-size:15px;background:#F8F9FF;color:#1E1B4B;line-height:1.6;-webkit-font-smoothing:antialiased}
+.container{max-width:1100px;margin:0 auto;padding:0 32px}
+
+.cover{background:linear-gradient(135deg,#1E1B4B 0%,#4338CA 55%,#6366F1 100%);padding:80px 40px;text-align:center;position:relative;overflow:hidden}
+.cover::before{content:'S';position:absolute;font-family:'Inter',sans-serif;font-weight:800;font-size:600px;color:rgba(255,255,255,0.03);top:-120px;left:50%;transform:translateX(-50%);pointer-events:none}
+.cover-inner{position:relative;z-index:1}
+.cover-tag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:rgba(255,255,255,0.55);margin-bottom:16px}
+.cover-logo{font-family:'Inter',sans-serif;font-weight:800;font-size:52px;letter-spacing:-2px;color:#fff;margin-bottom:12px;line-height:1}
+.cover-logo span{color:#8B5CF6}
+.cover-tagline{font-size:18px;color:rgba(255,255,255,0.65);max-width:480px;margin:0 auto 20px}
+.cover-version{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);border-radius:100px;padding:5px 16px;font-size:12px;color:rgba(255,255,255,0.8)}
+.cover-version::before{content:'';width:6px;height:6px;border-radius:50%;background:#22C55E;flex-shrink:0}
+
+.section{padding:64px 0;border-bottom:1px solid #E0E4FF}
+.section:last-child{border-bottom:none}
+.sec-eyebrow{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#6366F1;margin-bottom:12px}
+.sec-title{font-family:'Inter',sans-serif;font-weight:800;font-size:36px;letter-spacing:-0.02em;color:#1E1B4B;margin-bottom:6px}
+.sec-sub{font-size:15px;color:#6B7280;margin-bottom:40px}
+
+.essence-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;margin-bottom:32px}
+.essence-card{background:#fff;border:1px solid #E0E4FF;border-radius:16px;padding:28px}
+.essence-card h3{font-family:'Inter',sans-serif;font-weight:700;font-size:17px;color:#1E1B4B;margin-bottom:8px}
+.essence-card p{font-size:14px;color:#6B7280;line-height:1.65}
+.essence-num{font-family:'JetBrains Mono',monospace;font-weight:600;font-size:28px;color:#6366F1;margin-bottom:12px}
+
+.tagline-bar{background:linear-gradient(135deg,#1E1B4B,#6366F1);border-radius:16px;padding:32px;text-align:center}
+.tagline-bar p{font-family:'Inter',sans-serif;font-weight:800;font-size:28px;letter-spacing:-0.5px;color:#fff;margin-bottom:8px}
+.tagline-bar span{font-size:14px;color:rgba(255,255,255,0.55)}
+
+.logo-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:24px}
+.logo-sample{border-radius:16px;padding:48px 36px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px}
+.logo-sample.light{background:#fff;border:1px solid #E0E4FF}
+.logo-sample.dark{background:#1E1B4B}
+.logo-sample.violet{background:#4338CA}
+.logo-sample.grad{background:linear-gradient(135deg,#1E1B4B,#4338CA,#6366F1)}
+.wordmark{font-family:'Inter',sans-serif;font-weight:800;font-size:42px;letter-spacing:-2px;display:flex;align-items:baseline;gap:6px}
+.wordmark-primary{color:#6366F1}
+.wordmark-accent{color:#8B5CF6}
+.wordmark.on-dark .wordmark-primary{color:#fff}
+.wordmark.on-dark .wordmark-accent{color:#A5B4FC}
+.wm-sub{font-family:'JetBrains Mono',monospace;font-size:11px;color:#9CA3AF}
+.wm-sub.lt{color:#6B7280}
+
+.color-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:32px}
+.color-card{border-radius:12px;overflow:hidden;border:1px solid #E0E4FF}
+.color-swatch{height:120px}
+.color-info{background:#fff;padding:16px}
+.color-name{font-family:'Inter',sans-serif;font-weight:600;font-size:14px;color:#1E1B4B;margin-bottom:3px}
+.color-hex{font-family:'JetBrains Mono',monospace;font-size:12px;color:#6B7280;margin-bottom:3px}
+.color-role{font-size:11px;color:#9CA3AF}
+.color-divider{grid-column:1/-1;height:1px;background:#E0E4FF;margin:8px 0}
+
+.tints-row{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;margin-bottom:24px}
+.tint-box{height:40px;border-radius:6px}
+.tint-label{font-size:9px;font-family:'JetBrains Mono',monospace;color:#9CA3AF;text-align:center;margin-top:4px}
+
+.type-sample{background:#fff;border:1px solid #E0E4FF;border-radius:16px;padding:32px;margin-bottom:16px}
+.type-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#6366F1;margin-bottom:12px}
+.type-row{display:grid;grid-template-columns:200px 1fr;gap:20px;align-items:start;padding:16px 0;border-bottom:1px solid #F0F4FF}
+.type-row:last-child{border-bottom:none}
+.type-meta{font-family:'JetBrains Mono',monospace;font-size:11px;color:#9CA3AF;line-height:1.8}
+.type-meta strong{color:#1E1B4B;display:block}
+
+.semantic-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px}
+.sem-chip{display:flex;align-items:center;gap:8px;padding:8px 14px;background:#fff;border:1px solid #E0E4FF;border-radius:8px}
+.sem-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+
+.comp-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.comp-box{background:#fff;border:1px solid #E0E4FF;border-radius:16px;padding:28px}
+.comp-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#9CA3AF;margin-bottom:16px}
+
+.btn-row{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.ui-btn{display:inline-flex;align-items:center;gap:6px;padding:10px 20px;border-radius:8px;font-family:'Inter',sans-serif;font-weight:600;font-size:14px;border:none;cursor:pointer;text-decoration:none}
+.ui-btn-primary{background:#6366F1;color:#fff}
+.ui-btn-accent{background:#8B5CF6;color:#fff}
+.ui-btn-ghost{background:transparent;color:#6366F1;border:2px solid #6366F1}
+.ui-btn-success{background:#22C55E;color:#fff}
+.ui-btn-sm{padding:7px 14px;font-size:12px;border-radius:7px}
+.ui-btn-lg{padding:14px 28px;font-size:16px;border-radius:10px}
+
+.badge-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.badge{padding:4px 12px;border-radius:100px;font-size:12px;font-weight:600;font-family:'JetBrains Mono',monospace}
+.badge-online{background:#DCFCE7;color:#16A34A}
+.badge-error{background:#FEE2E2;color:#DC2626}
+.badge-warning{background:#FEF9C3;color:#CA8A04}
+.badge-info{background:#EEF2FF;color:#6366F1}
+.badge-neutral{background:#F3F4F6;color:#6B7280}
+
+.voice-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.voice-card{border-radius:12px;padding:24px}
+.voice-card.do{background:#F0FDF4;border:1px solid #BBF7D0}
+.voice-card.dont{background:#FFF0F3;border:1px solid #FECDD3}
+.voice-heading{font-family:'Inter',sans-serif;font-weight:700;font-size:13px;margin-bottom:12px}
+.voice-heading.do{color:#16A34A}
+.voice-heading.dont{color:#DC2626}
+.voice-item{font-size:13px;padding:7px 0;border-bottom:1px dashed rgba(0,0,0,.06);display:flex;align-items:flex-start;gap:8px;line-height:1.5}
+.voice-item:last-child{border-bottom:none}
+
+.banned-box{background:#EEF2FF;border:1px solid #C7D2FE;border-radius:12px;padding:20px;margin-top:24px}
+.banned-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#6366F1;margin-bottom:10px}
+.banned-tags{display:flex;flex-wrap:wrap;gap:8px}
+.banned-tag{font-family:'JetBrains Mono',monospace;font-size:12px;background:#fff;border:1px solid #C7D2FE;padding:3px 10px;border-radius:6px;color:#7C3AED;text-decoration:line-through}
+
+.rules-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.rule-box{background:#fff;border:1px solid #E0E4FF;border-radius:16px;padding:24px}
+.rule-eyebrow-do{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#16A34A;margin-bottom:12px}
+.rule-eyebrow-dont{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#DC2626;margin-bottom:12px}
+.rule-list{list-style:none}
+.rule-item{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid #F0F4FF;font-size:14px;color:#374151}
+.rule-item:last-child{border-bottom:none}
+.rule-dot-do{width:20px;height:20px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:12px;background:#DCFCE7;color:#16A34A;margin-top:1px}
+.rule-dot-dont{width:20px;height:20px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:12px;background:#FEE2E2;color:#DC2626;margin-top:1px}
+
+.ai-prompt-box{background:#1E1B4B;border-radius:12px;padding:24px;margin-top:24px}
+.ai-prompt-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#A5B4FC;margin-bottom:12px}
+.ai-prompt-text{font-family:'JetBrains Mono',monospace;font-size:13px;color:#E0E7FF;line-height:1.7}
+
+.rules-7-box{background:#fff;border:1px solid #E0E4FF;border-radius:16px;padding:28px;margin-bottom:24px}
+.rules-7-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#6366F1;margin-bottom:16px}
+.rule-7-item{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid #F0F4FF;font-size:14px;color:#374151}
+.rule-7-item:last-child{border-bottom:none}
+.rule-7-num{font-family:'JetBrains Mono',monospace;font-weight:600;font-size:13px;color:#6366F1;width:24px;flex-shrink:0;margin-top:1px}
+
+.output-box{background:#1E1B4B;border-radius:12px;padding:24px;margin-bottom:20px}
+.output-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#A5B4FC;margin-bottom:10px}
+.output-line{font-family:'JetBrains Mono',monospace;font-size:14px;color:#E0E7FF;line-height:2;border-bottom:1px solid rgba(255,255,255,.06);padding-bottom:4px;margin-bottom:4px}
+.output-line:last-child{border-bottom:none;margin-bottom:0}
+.output-highlight{color:#22C55E}
+.output-warn{color:#F59E0B}
+.output-err{color:#EF4444}
+
+.footer{background:#1E1B4B;padding:40px;text-align:center;margin-top:0}
+</style>
+</head>
+<body>
+
+<!-- COVER -->
+<div class="cover">
+  <div class="cover-inner">
+    <div class="cover-tag">Brand Identity System</div>
+    <div class="cover-logo">Site Map<span> to CSV</span></div>
+    <p class="cover-tagline">The Complete Sitemap Toolkit. Five tools. One web app.</p>
+    <div class="cover-version">Brand System v1.0 &middot; May 2026 &middot; Indigo Palette</div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- BRAND ESSENCE -->
+  <div class="section">
+    <div class="sec-eyebrow">01 &mdash; Brand Essence</div>
+    <h2 class="sec-title">What this tool does</h2>
+    <p class="sec-sub">Convert, analyse, compare, and merge XML sitemaps. Built for SEO specialists and web developers who need to get things done.</p>
+
+    <div class="essence-grid">
+      <div class="essence-card">
+        <div class="essence-num">5</div>
+        <h3>Tools in One</h3>
+        <p>Converter, analyser, comparator, merger, and validator. No switching between apps. Everything you need to work with XML sitemaps in one place.</p>
+      </div>
+      <div class="essence-card">
+        <div class="essence-num">CSV</div>
+        <h3>The Output</h3>
+        <p>URLs, metadata, change frequencies, priorities, and modification dates , all exported to a clean CSV ready for Excel, Google Sheets, or any analytics tool.</p>
+      </div>
+      <div class="essence-card">
+        <div class="essence-num">XML</div>
+        <h3>The Input</h3>
+        <p>Standard XML sitemaps, sitemap index files, compressed .xml.gz formats, and remote URLs. Paste a URL or upload a file. Results in seconds.</p>
+      </div>
+    </div>
+
+    <div class="tagline-bar">
+      <p>"The Complete Sitemap Toolkit."</p>
+      <span>Tagline &middot; used in all marketing, UI copy, and product descriptions</span>
+    </div>
+  </div>
+
+  <!-- LOGO -->
+  <div class="section">
+    <div class="sec-eyebrow">02 &mdash; Logo &amp; Wordmark</div>
+    <h2 class="sec-title">The wordmark</h2>
+    <p class="sec-sub">Always written as "Site Map to CSV Converter" in full, or "SiteMap CSV" in constrained UI contexts. Never abbreviated to an acronym alone. The indigo-to-violet colour split signals the two-format conversion.</p>
+
+    <div class="logo-grid">
+      <div class="logo-sample light">
+        <div class="wordmark">
+          <span class="wordmark-primary">SiteMap</span>
+          <span style="color:#C7D2FE;font-size:28px;font-weight:300">&rarr;</span>
+          <span class="wordmark-accent">CSV</span>
+        </div>
+        <div class="wm-sub lt">Primary &middot; Light backgrounds</div>
+      </div>
+      <div class="logo-sample dark">
+        <div class="wordmark on-dark">
+          <span class="wordmark-primary">SiteMap</span>
+          <span style="color:rgba(255,255,255,0.3);font-size:28px;font-weight:300">&rarr;</span>
+          <span class="wordmark-accent">CSV</span>
+        </div>
+        <div class="wm-sub">White &middot; Dark backgrounds</div>
+      </div>
+      <div class="logo-sample violet">
+        <div class="wordmark on-dark">
+          <span style="color:#fff">SiteMap</span>
+          <span style="color:rgba(255,255,255,0.4);font-size:28px;font-weight:300">&rarr;</span>
+          <span style="color:#DDD6FE">CSV</span>
+        </div>
+        <div class="wm-sub">Reverse &middot; Accent-colour background</div>
+      </div>
+      <div class="logo-sample grad">
+        <div class="wordmark on-dark">
+          <span class="wordmark-primary">SiteMap</span>
+          <span style="color:rgba(255,255,255,0.3);font-size:28px;font-weight:300">&rarr;</span>
+          <span class="wordmark-accent">CSV</span>
+        </div>
+        <div class="wm-sub">Gradient &middot; Hero sections</div>
+      </div>
+    </div>
+
+    <p style="font-size:13px;color:#6B7280;background:#F0F4FF;border:1px solid #C7D2FE;border-radius:8px;padding:14px 18px;">
+      <strong style="color:#1E1B4B;">Logo rule:</strong> The arrow (&rarr;) is always present between "SiteMap" and "CSV" in the wordmark. It communicates the conversion action. In monochrome contexts, use a standard arrow character, not a decorative glyph.
+    </p>
+  </div>
+
+  <!-- COLORS -->
+  <div class="section">
+    <div class="sec-eyebrow">03 &mdash; Color</div>
+    <h2 class="sec-title">The Indigo palette</h2>
+    <p class="sec-sub">Indigo primary, violet accent. Green for success outputs, amber for warnings, red for errors. Light indigo background , never cold grey or white.</p>
+
+    <div class="color-grid">
+      <div class="color-card">
+        <div class="color-swatch" style="background:#6366F1"></div>
+        <div class="color-info">
+          <div class="color-name">Indigo Primary</div>
+          <div class="color-hex">#6366F1</div>
+          <div class="color-role">Primary brand &middot; Buttons &middot; CTAs &middot; Active states &middot; Links</div>
+        </div>
+      </div>
+      <div class="color-card">
+        <div class="color-swatch" style="background:#4338CA"></div>
+        <div class="color-info">
+          <div class="color-name">Deep Indigo</div>
+          <div class="color-hex">#4338CA</div>
+          <div class="color-role">Hover states &middot; Pressed buttons &middot; Dark variant</div>
+        </div>
+      </div>
+      <div class="color-card">
+        <div class="color-swatch" style="background:#8B5CF6"></div>
+        <div class="color-info">
+          <div class="color-name">Violet Accent</div>
+          <div class="color-hex">#8B5CF6</div>
+          <div class="color-role">Secondary actions &middot; CSV column headers &middot; Badges</div>
+        </div>
+      </div>
+      <div class="color-card">
+        <div class="color-swatch" style="background:#EEF2FF"></div>
+        <div class="color-info">
+          <div class="color-name">Indigo Tint</div>
+          <div class="color-hex">#EEF2FF</div>
+          <div class="color-role">Hover fills &middot; Tag backgrounds &middot; Info panels</div>
+        </div>
+      </div>
+
+      <div class="color-divider"></div>
+
+      <div class="color-card">
+        <div class="color-swatch" style="background:#22C55E"></div>
+        <div class="color-info">
+          <div class="color-name">Success Green</div>
+          <div class="color-hex">#22C55E</div>
+          <div class="color-role">Valid URLs &middot; Successful exports &middot; 200 status codes</div>
+        </div>
+      </div>
+      <div class="color-card">
+        <div class="color-swatch" style="background:#F59E0B"></div>
+        <div class="color-info">
+          <div class="color-name">Amber Warning</div>
+          <div class="color-hex">#F59E0B</div>
+          <div class="color-role">Warnings &middot; Duplicate URLs &middot; Modified entries &middot; Long URLs</div>
+        </div>
+      </div>
+      <div class="color-card">
+        <div class="color-swatch" style="background:#EF4444"></div>
+        <div class="color-info">
+          <div class="color-name">Error Red</div>
+          <div class="color-hex">#EF4444</div>
+          <div class="color-role">Validation errors &middot; Invalid XML &middot; Removed URLs</div>
+        </div>
+      </div>
+      <div class="color-card">
+        <div class="color-swatch" style="background:#F8F9FF"></div>
+        <div class="color-info">
+          <div class="color-name">Light Indigo</div>
+          <div class="color-hex">#F8F9FF</div>
+          <div class="color-role">Page background &middot; Never cold white or grey</div>
+        </div>
+      </div>
+
+      <div class="color-divider"></div>
+
+      <div class="color-card">
+        <div class="color-swatch" style="background:#1E1B4B"></div>
+        <div class="color-info">
+          <div class="color-name">Ink Dark</div>
+          <div class="color-hex">#1E1B4B</div>
+          <div class="color-role">Headings &middot; Body text &middot; Dark backgrounds</div>
+        </div>
+      </div>
+      <div class="color-card">
+        <div class="color-swatch" style="background:#374151"></div>
+        <div class="color-info">
+          <div class="color-name">Ink Mid</div>
+          <div class="color-hex">#374151</div>
+          <div class="color-role">Secondary text &middot; Descriptions</div>
+        </div>
+      </div>
+      <div class="color-card">
+        <div class="color-swatch" style="background:#6B7280"></div>
+        <div class="color-info">
+          <div class="color-name">Ink Muted</div>
+          <div class="color-hex">#6B7280</div>
+          <div class="color-role">Meta text &middot; Timestamps &middot; Placeholders</div>
+        </div>
+      </div>
+      <div class="color-card">
+        <div class="color-swatch" style="background:#E0E4FF"></div>
+        <div class="color-info">
+          <div class="color-name">Indigo Border</div>
+          <div class="color-hex">#E0E4FF</div>
+          <div class="color-role">Card borders &middot; Dividers &middot; Input outlines</div>
+        </div>
+      </div>
+    </div>
+
+    <h3 style="font-family:'Inter',sans-serif;font-weight:700;font-size:18px;color:#1E1B4B;margin-bottom:12px">Indigo tint scale</h3>
+    <div class="tints-row">
+      <div><div class="tint-box" style="background:#F5F3FF"></div><div class="tint-label">50</div></div>
+      <div><div class="tint-box" style="background:#EEF2FF"></div><div class="tint-label">100</div></div>
+      <div><div class="tint-box" style="background:#C7D2FE"></div><div class="tint-label">200</div></div>
+      <div><div class="tint-box" style="background:#A5B4FC"></div><div class="tint-label">300</div></div>
+      <div><div class="tint-box" style="background:#818CF8"></div><div class="tint-label">400</div></div>
+      <div><div class="tint-box" style="background:#6366F1"></div><div class="tint-label" style="color:#6366F1;font-weight:700">600 ★</div></div>
+      <div><div class="tint-box" style="background:#4F46E5"></div><div class="tint-label">600</div></div>
+      <div><div class="tint-box" style="background:#4338CA"></div><div class="tint-label">700</div></div>
+      <div><div class="tint-box" style="background:#3730A3"></div><div class="tint-label">800</div></div>
+      <div><div class="tint-box" style="background:#312E81"></div><div class="tint-label">900</div></div>
+    </div>
+
+    <div class="semantic-row">
+      <div class="sem-chip"><div class="sem-dot" style="background:#22C55E"></div><span style="font-size:12px;font-family:'JetBrains Mono',monospace;color:#374151">#22C55E</span><span style="font-size:12px;color:#9CA3AF">&nbsp;Valid &middot; Exported &middot; 200 OK</span></div>
+      <div class="sem-chip"><div class="sem-dot" style="background:#F59E0B"></div><span style="font-size:12px;font-family:'JetBrains Mono',monospace;color:#374151">#F59E0B</span><span style="font-size:12px;color:#9CA3AF">&nbsp;Warning &middot; Modified &middot; Duplicate</span></div>
+      <div class="sem-chip"><div class="sem-dot" style="background:#EF4444"></div><span style="font-size:12px;font-family:'JetBrains Mono',monospace;color:#374151">#EF4444</span><span style="font-size:12px;color:#9CA3AF">&nbsp;Error &middot; Removed &middot; Invalid</span></div>
+    </div>
+  </div>
+
+  <!-- TYPOGRAPHY -->
+  <div class="section">
+    <div class="sec-eyebrow">04 &mdash; Typography</div>
+    <h2 class="sec-title">Two-font system</h2>
+    <p class="sec-sub">Inter for all UI text and headings. JetBrains Mono for all data: URLs, counts, status codes, file sizes, and timestamps. Never swap them.</p>
+
+    <div class="type-sample">
+      <div class="type-label">Inter &mdash; UI, headings, body</div>
+      <div class="type-row">
+        <div class="type-meta"><strong>Hero / H1</strong>48–56px &middot; weight 800 &middot; tracking -0.03em</div>
+        <div style="font-family:'Inter',sans-serif;font-weight:800;font-size:46px;letter-spacing:-2px;color:#1E1B4B;line-height:1.05">Convert. Analyse. Export.</div>
+      </div>
+      <div class="type-row">
+        <div class="type-meta"><strong>Page H1</strong>32–40px &middot; weight 700 &middot; tracking -0.02em</div>
+        <div style="font-family:'Inter',sans-serif;font-weight:700;font-size:32px;letter-spacing:-1px;color:#1E1B4B">Sitemap Converter</div>
+      </div>
+      <div class="type-row">
+        <div class="type-meta"><strong>Section H2</strong>24–28px &middot; weight 700</div>
+        <div style="font-family:'Inter',sans-serif;font-weight:700;font-size:24px;color:#1E1B4B">Conversion Results</div>
+      </div>
+      <div class="type-row">
+        <div class="type-meta"><strong>Body default</strong>15px &middot; weight 400 &middot; line-height 1.6</div>
+        <div style="font-size:15px;color:#374151;line-height:1.6">Paste your sitemap URL or upload an XML file. The converter processes standard sitemaps, sitemap index files, and compressed formats.</div>
+      </div>
+      <div class="type-row">
+        <div class="type-meta"><strong>Label / UI</strong>12px &middot; weight 600 &middot; uppercase</div>
+        <div style="font-size:12px;font-weight:600;color:#9CA3AF;text-transform:uppercase;letter-spacing:0.08em">TOTAL URLS &middot; LAST MODIFIED &middot; CHANGE FREQ</div>
+      </div>
+    </div>
+
+    <div class="type-sample">
+      <div class="type-label">JetBrains Mono &mdash; data, URLs, counts</div>
+      <div class="type-row">
+        <div class="type-meta"><strong>Large count</strong>40–48px &middot; weight 600</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-weight:600;font-size:44px;color:#6366F1">2,847</div>
+      </div>
+      <div class="type-row">
+        <div class="type-meta"><strong>URL display</strong>13px &middot; weight 400</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:13px;color:#374151">https://example.com/sitemap-posts.xml</div>
+      </div>
+      <div class="type-row">
+        <div class="type-meta"><strong>Status codes</strong>12px &middot; weight 600</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;background:#DCFCE7;color:#16A34A;padding:3px 8px;border-radius:6px">200 OK</span>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;background:#FEF9C3;color:#CA8A04;padding:3px 8px;border-radius:6px">301 Redirect</span>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;background:#FEE2E2;color:#DC2626;padding:3px 8px;border-radius:6px">404 Not Found</span>
+        </div>
+      </div>
+      <div class="type-row">
+        <div class="type-meta"><strong>File size / time</strong>11px &middot; weight 500</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#9CA3AF">3.2 MB &middot; 2,847 URLs &middot; Processed in 4.3s &middot; CSV: 1.1 MB</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMPONENTS -->
+  <div class="section">
+    <div class="sec-eyebrow">05 &mdash; Components</div>
+    <h2 class="sec-title">Core UI elements</h2>
+    <p class="sec-sub">The building blocks of every screen. Consistent use of these components keeps the interface predictable and fast to scan.</p>
+
+    <div class="comp-grid">
+      <div class="comp-box">
+        <div class="comp-label">Buttons</div>
+        <div class="btn-row">
+          <span class="ui-btn ui-btn-primary ui-btn-lg">Convert to CSV &rarr;</span>
+        </div>
+        <div class="btn-row">
+          <span class="ui-btn ui-btn-accent">Analyse Sitemap</span>
+          <span class="ui-btn ui-btn-ghost">Compare</span>
+        </div>
+        <div class="btn-row">
+          <span class="ui-btn ui-btn-success ui-btn-sm">Download CSV</span>
+          <span class="ui-btn ui-btn-sm" style="background:#F3F4F6;color:#374151;border:1px solid #E5E7EB">Cancel</span>
+        </div>
+        <div style="font-size:11px;color:#9CA3AF;margin-top:12px;font-family:'JetBrains Mono',monospace">Primary: #6366F1 &middot; Accent: #8B5CF6 &middot; Success: #22C55E &middot; radius: 8px</div>
+      </div>
+
+      <div class="comp-box">
+        <div class="comp-label">Status badges</div>
+        <div class="badge-row">
+          <span class="badge badge-online">2,847 URLs</span>
+          <span class="badge badge-error">12 errors</span>
+          <span class="badge badge-warning">147 added</span>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-info">sitemap-index</span>
+          <span class="badge badge-neutral">weekly</span>
+          <span class="badge" style="background:#EDE9FE;color:#7C3AED;font-family:'JetBrains Mono',monospace">0.9 priority</span>
+        </div>
+        <div style="font-size:11px;color:#9CA3AF;margin-top:12px;font-family:'JetBrains Mono',monospace">All counts in JetBrains Mono &middot; Semantic colours for status</div>
+      </div>
+
+      <div class="comp-box" style="grid-column:1/-1">
+        <div class="comp-label">Data output example &mdash; how results are displayed</div>
+        <div class="output-box">
+          <div class="output-label">Conversion result &middot; example.com-sitemap.xml</div>
+          <div class="output-line"><span class="output-highlight">2,847</span> URLs extracted &middot; <span class="output-highlight">147</span> added since last week &middot; <span class="output-err">23</span> removed &middot; <span class="output-warn">89</span> modified</div>
+          <div class="output-line">File size: 3.2 MB &middot; Processed in 4.3s &middot; Export ready: CSV (1.1 MB)</div>
+          <div class="output-line"><span class="output-err">12</span> validation errors &middot; URLs over 2,048 characters on rows 4, 7, and 19</div>
+        </div>
+        <div style="font-size:12px;color:#6B7280;background:#F8F9FF;border-radius:8px;padding:12px 16px;border:1px solid #E0E4FF">
+          This is the output pattern. Always show exact numbers. Name the file. State what changed. Flag errors with specific row numbers, not vague summaries.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VOICE & TONE -->
+  <div class="section">
+    <div class="sec-eyebrow">06 &mdash; Voice &amp; Tone</div>
+    <h2 class="sec-title">How this tool sounds</h2>
+    <p class="sec-sub">Utility and efficiency. Users are SEO specialists and web developers. They want to know the output, not the technology behind it. Numbers over adjectives. Always.</p>
+
+    <div class="voice-grid" style="margin-bottom:24px">
+      <div class="voice-card do">
+        <div class="voice-heading do">✓ Write like this</div>
+        <div class="voice-item">"example.com-sitemap.xml: 2,847 URLs. 147 added since last week. 23 removed. 89 modified."</div>
+        <div class="voice-item">"Merged 3 sitemaps. 2,156 unique URLs after removing 234 duplicates."</div>
+        <div class="voice-item">"12 validation errors. URLs over 2,048 characters on pages 4, 7, and 19."</div>
+        <div class="voice-item">"Sitemap index detected. 8 child sitemaps found. 14,204 total URLs."</div>
+        <div class="voice-item">"Download ready. CSV contains 2,847 rows, 6 columns."</div>
+      </div>
+      <div class="voice-card dont">
+        <div class="voice-heading dont">✗ Never write like this</div>
+        <div class="voice-item">"use our thorough sitemap toolkit to nurture inventive SEO workflows."</div>
+        <div class="voice-item">"Our reliable converter smoothly navigates the XML market."</div>
+        <div class="voice-item">"key for vital site architecture decisions."</div>
+        <div class="voice-item">"dig into into the blend of your website's URL ecosystem."</div>
+        <div class="voice-item">"A driver for smooth, thorough sitemap management."</div>
+      </div>
+    </div>
+
+    <!-- 7 Core Rules -->
+    <div class="rules-7-box">
+      <div class="rules-7-title">7 Core Writing Rules</div>
+      <div class="rule-7-item"><div class="rule-7-num">01</div>State the number first. "2,847 URLs" not "your sitemap contains thousands of URLs".</div>
+      <div class="rule-7-item"><div class="rule-7-num">02</div>Name the file. "example.com-sitemap.xml" not "your uploaded file".</div>
+      <div class="rule-7-item"><div class="rule-7-num">03</div>Show the change. "147 added, 23 removed" not "sitemap changes detected".</div>
+      <div class="rule-7-item"><div class="rule-7-num">04</div>Be specific about errors. Row numbers, character counts, specific URLs , not "some issues found".</div>
+      <div class="rule-7-item"><div class="rule-7-num">05</div>No em dashes. Use a period or a colon. Em dashes are not part of this interface.</div>
+      <div class="rule-7-item"><div class="rule-7-num">06</div>Active voice. "The converter found 12 errors" not "12 errors were found".</div>
+      <div class="rule-7-item"><div class="rule-7-num">07</div>No preambles. Start with the result. Skip "Please note that" and "It's important to understand that".</div>
+    </div>
+
+    <!-- Banned words -->
+    <div class="banned-box">
+      <div class="banned-title">Banned words &mdash; use the replacement instead</div>
+      <div class="banned-tags">
+        <span class="banned-tag">use &rarr; use</span>
+        <span class="banned-tag">dig into &rarr; explore</span>
+        <span class="banned-tag">blend &rarr; mix</span>
+        <span class="banned-tag">market &rarr; space</span>
+        <span class="banned-tag">reliable &rarr; strong</span>
+        <span class="banned-tag">smooth &rarr; smooth</span>
+        <span class="banned-tag">vital &rarr; important</span>
+        <span class="banned-tag">key &rarr; key</span>
+        <span class="banned-tag">nurture &rarr; build</span>
+        <span class="banned-tag">driver &rarr; driver</span>
+        <span class="banned-tag">thorough &rarr; complete</span>
+        <span class="banned-tag">inventive &rarr; fresh</span>
+        <span class="banned-tag">em dash &mdash;</span>
+      </div>
+    </div>
+
+    <!-- AI system prompt -->
+    <div class="ai-prompt-box">
+      <div class="ai-prompt-label">AI system prompt &mdash; copy verbatim into any AI writing tool</div>
+      <div class="ai-prompt-text">"Avoid AI writing tells. No em dashes. Do not use: use, dig into, blend, market, reliable, smooth, vital, key, nurture, driver, thorough, or inventive. Write plain, natural human prose. Prefer prose over bullet points for analysis. Be specific. Use active voice. No unnecessary preambles. Write like a researcher briefing a buyer, not like a marketer pitching a product."</div>
+    </div>
+  </div>
+
+  <!-- USAGE RULES -->
+  <div class="section">
+    <div class="sec-eyebrow">07 &mdash; Usage Rules</div>
+    <h2 class="sec-title">Protect the brand at scale</h2>
+    <p class="sec-sub">Simple rules for anyone working on marketing, UI copy, or integrations.</p>
+
+    <div class="rules-grid">
+      <div class="rule-box">
+        <div class="rule-eyebrow-do">Always</div>
+        <ul class="rule-list">
+          <li class="rule-item"><div class="rule-dot-do">✓</div>Use Inter at weight 800 for all headings</li>
+          <li class="rule-item"><div class="rule-dot-do">✓</div>Use JetBrains Mono for all numbers and URLs</li>
+          <li class="rule-item"><div class="rule-dot-do">✓</div>Use #22C55E for success states and valid URLs</li>
+          <li class="rule-item"><div class="rule-dot-do">✓</div>Use #EF4444 for errors and removed URLs</li>
+          <li class="rule-item"><div class="rule-dot-do">✓</div>Use #F59E0B for warnings and modified entries</li>
+          <li class="rule-item"><div class="rule-dot-do">✓</div>Show exact counts, not approximations</li>
+          <li class="rule-item"><div class="rule-dot-do">✓</div>Keep the light indigo (#F8F9FF) as the page background</li>
+        </ul>
+      </div>
+      <div class="rule-box">
+        <div class="rule-eyebrow-dont">Never</div>
+        <ul class="rule-list">
+          <li class="rule-item"><div class="rule-dot-dont">✗</div>Use cold grey or pure white as the page background</li>
+          <li class="rule-item"><div class="rule-dot-dont">✗</div>Use system fonts for URL or data display</li>
+          <li class="rule-item"><div class="rule-dot-dont">✗</div>Say "thousands of URLs" when you can say "2,847"</li>
+          <li class="rule-item"><div class="rule-dot-dont">✗</div>Use orange or warm colours as primary (that's Whamr)</li>
+          <li class="rule-item"><div class="rule-dot-dont">✗</div>Mix success green with error red in the same badge row</li>
+          <li class="rule-item"><div class="rule-dot-dont">✗</div>Use em dashes anywhere in UI or marketing copy</li>
+          <li class="rule-item"><div class="rule-dot-dont">✗</div>Add the arrow symbol (&rarr;) outside of the wordmark context</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<div class="footer">
+  <div style="font-family:'Inter',sans-serif;font-weight:800;font-size:24px;letter-spacing:-1px;color:#fff;margin-bottom:12px">
+    SiteMap <span style="color:#8B5CF6">&rarr;</span> CSV
+  </div>
+  <p style="font-size:13px;color:rgba(255,255,255,0.4)">Brand System v1.0 &middot; Indigo Palette &middot; May 2026 &middot; Internal use only</p>
+</div>
+
+</body>
+</html>

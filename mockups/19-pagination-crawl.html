@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pagination and Canonical Analysis, Site Map to CSV Converter</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --bg: #F8F9FF; --surface: #FFFFFF; --surface2: #EEF2FF; --primary: #6366F1; --primary-dark: #4F46E5; --primary-light: #E0E7FF; --accent: #8B5CF6; --success: #22C55E; --warning: #F59E0B; --danger: #EF4444; --ink: #1E1B4B; --ink2: #374151; --ink3: #6B7280; --border: #C7D2FE; --radius: 8px; }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .topnav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 32px; display: flex; align-items: center; gap: 16px; height: 52px; }
+  .nav-logo { font-weight: 800; font-size: 15px; color: var(--primary); text-decoration: none; }
+  .nav-sep { color: var(--ink3); }
+  .nav-page { font-size: 13px; color: var(--ink3); }
+  .nav-back { margin-left: auto; font-size: 12px; color: var(--primary); text-decoration: none; font-weight: 600; padding: 5px 12px; border: 1px solid var(--border); border-radius: var(--radius); transition: background 0.2s; }
+  .nav-back:hover { background: var(--primary-light); }
+  .page-hero { background: linear-gradient(135deg, #1E1B4B 0%, #4F46E5 100%); padding: 48px 40px 40px; color: #fff; }
+  .hero-kicker { font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #A5B4FC; margin-bottom: 8px; }
+  .hero-title { font-size: 30px; font-weight: 800; margin-bottom: 8px; }
+  .hero-sub { font-size: 14px; color: rgba(255,255,255,0.8); max-width: 560px; line-height: 1.6; }
+  .hero-warn { display: inline-flex; align-items: center; gap: 10px; background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.3); border-radius: var(--radius); padding: 10px 16px; margin-top: 16px; font-size: 13px; color: #FCD34D; max-width: 620px; }
+  .main-wrap { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+  .section-title { font-size: 18px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+  .section-sub { font-size: 13px; color: var(--ink3); margin-bottom: 18px; }
+  .section-gap { margin-bottom: 40px; }
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 28px; }
+  .stat-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 16px; text-align: center; }
+  .stat-num { font-size: 24px; font-weight: 800; display: block; margin-bottom: 3px; }
+  .stat-label { font-size: 11px; color: var(--ink3); }
+  .issue-cards { display: flex; flex-direction: column; gap: 14px; }
+  .issue-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 20px 22px; }
+  .issue-card.critical { border-left: 3px solid var(--danger); }
+  .issue-card.warning { border-left: 3px solid var(--warning); }
+  .issue-card.info { border-left: 3px solid #3B82F6; }
+  .issue-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .issue-badge { font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
+  .badge-crit { background: rgba(239,68,68,0.1); color: var(--danger); }
+  .badge-warn { background: rgba(245,158,11,0.1); color: var(--warning); }
+  .badge-info { background: rgba(59,130,246,0.1); color: #3B82F6; }
+  .issue-title { font-size: 15px; font-weight: 700; color: var(--ink); flex: 1; }
+  .issue-desc { font-size: 13px; color: var(--ink3); line-height: 1.6; margin-bottom: 10px; }
+  .issue-example { background: #F8F9FF; border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; font-family: monospace; font-size: 12px; margin-bottom: 10px; color: var(--primary); }
+  .issue-fix { background: var(--primary-light); border: 1px solid rgba(99,102,241,0.2); border-radius: var(--radius); padding: 10px 14px; font-size: 13px; color: var(--primary-dark); }
+  .url-table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .url-table th { background: #1E1B4B; color: #A5B4FC; font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 10px 14px; text-align: left; }
+  .url-table td { font-size: 12px; padding: 10px 14px; border-bottom: 1px solid #F0F0FF; vertical-align: middle; }
+  .url-table tr:last-child td { border-bottom: none; }
+  .url-table tr:hover td { background: #F8F9FF; }
+  .url-cell { font-family: monospace; color: var(--primary); max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pag-strat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .strat-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 18px; transition: border-color 0.2s; }
+  .strat-card:hover { border-color: var(--primary); }
+  .strat-card.recommended { border-color: var(--success); }
+  .strat-title { font-size: 14px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+  .strat-rec { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--success); margin-bottom: 8px; }
+  .strat-desc { font-size: 12px; color: var(--ink3); line-height: 1.5; }
+</style>
+</head>
+<body>
+<nav class="topnav">
+  <a class="nav-logo" href="index.html">🗺️ Sitemap CSV</a>
+  <span class="nav-sep">/</span>
+  <span class="nav-page">Pagination Analysis</span>
+  <a class="nav-back" href="index.html">Back to Gallery</a>
+</nav>
+<div class="page-hero">
+  <div class="hero-kicker">Screen 19</div>
+  <h1 class="hero-title">Pagination and Canonical Analysis</h1>
+  <p class="hero-sub">For large sites with paginated content. Detect pagination issues, canonical errors on paginated pages, and URL parameter handling that creates duplicate content.</p>
+  <div class="hero-warn">⚠️ Your /blog/?page=2 is not canonicalized to /blog/ and is not in the sitemap. Google may index every paginated page as a separate duplicate.</div>
+</div>
+<div class="main-wrap">
+
+  <div class="stats-row">
+    <div class="stat-card"><span class="stat-num" style="color:var(--primary);">847</span><span class="stat-label">Paginated URLs Found</span></div>
+    <div class="stat-card"><span class="stat-num" style="color:var(--danger);">432</span><span class="stat-label">Not Canonicalized</span></div>
+    <div class="stat-card"><span class="stat-num" style="color:var(--warning);">284</span><span class="stat-label">In Sitemap Incorrectly</span></div>
+    <div class="stat-card"><span class="stat-num" style="color:var(--success);">131</span><span class="stat-label">Correctly Handled</span></div>
+  </div>
+
+  <div class="section-gap">
+    <div class="section-title">Pagination Issues Found</div>
+    <div class="issue-cards">
+      <div class="issue-card critical">
+        <div class="issue-header"><span class="issue-badge badge-crit">Critical</span><span class="issue-title">Paginated pages indexed without canonical to page 1</span></div>
+        <div class="issue-desc">432 paginated URLs (/?page=2, /?page=3, etc.) are being indexed by Google without pointing back to page 1 via canonical tag. Google may treat each page as separate content, diluting the SEO value of your category pages.</div>
+        <div class="issue-example">/blog/?page=2 → no canonical tag found
+/shop/shoes/?page=4 → no canonical tag found
+/products/?page=10 → no canonical tag found</div>
+        <div class="issue-fix">✓ Fix: Add &lt;link rel="canonical" href="/blog/"&gt; to all paginated variants OR add a self-referencing canonical that points to each page's own URL (both approaches are valid).</div>
+      </div>
+      <div class="issue-card critical">
+        <div class="issue-header"><span class="issue-badge badge-crit">Critical</span><span class="issue-title">Paginated pages included in XML sitemap (284 URLs)</span></div>
+        <div class="issue-desc">Your sitemap includes 284 paginated URLs. The sitemap should only contain URLs you want independently indexed. Paginated pages typically should not be in the sitemap.</div>
+        <div class="issue-fix">✓ Fix: Remove all /?page= URLs from your sitemap. Ensure only page 1 of each category/archive is included.</div>
+      </div>
+      <div class="issue-card warning">
+        <div class="issue-header"><span class="issue-badge badge-warn">Warning</span><span class="issue-title">URL parameter handling: filter URLs creating duplicate content</span></div>
+        <div class="issue-desc">Faceted navigation creates URLs like /shop?color=red, /shop?size=L, /shop?color=red&size=L. These may be indexed as separate pages with very similar content. We found 1,247 unique filter URL combinations.</div>
+        <div class="issue-fix">✓ Fix: Either add canonicals pointing to the base category page, or configure Google Search Console parameter handling to tell Google to ignore filter parameters.</div>
+      </div>
+      <div class="issue-card info">
+        <div class="issue-header"><span class="issue-badge badge-info">Info</span><span class="issue-title">E-commerce category pages: page 2+ may be noindexed accidentally</span></div>
+        <div class="issue-desc">On e-commerce sites, some themes/plugins automatically add noindex to paginated category pages as pages 2, 3, 4, etc. This hides products on those pages from Google. We found 84 potentially affected pages.</div>
+        <div class="issue-fix">✓ Check: Verify /shop/page/2/ returns index, follow in the meta robots tag. If noindex, remove it or add products to page 1 instead.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-gap">
+    <div class="section-title">Sample Paginated URLs (432 not canonical)</div>
+    <table class="url-table">
+      <thead><tr><th>URL</th><th>Canonical Present</th><th>In Sitemap</th><th>Google Status</th></tr></thead>
+      <tbody>
+        <tr><td><span class="url-cell">/blog/?page=2</span></td><td style="color:var(--danger);font-weight:600;">None</td><td style="color:var(--danger);font-weight:600;">Yes (Error)</td><td style="font-size:12px;">Indexed as duplicate</td></tr>
+        <tr><td><span class="url-cell">/blog/?page=3</span></td><td style="color:var(--danger);font-weight:600;">None</td><td style="color:var(--danger);font-weight:600;">Yes (Error)</td><td style="font-size:12px;">Indexed as duplicate</td></tr>
+        <tr><td><span class="url-cell">/shop/shoes/?page=2</span></td><td style="color:var(--danger);font-weight:600;">None</td><td style="color:var(--success);font-weight:600;">No (OK)</td><td style="font-size:12px;">Crawled, not indexed</td></tr>
+        <tr><td><span class="url-cell">/category/seo/?page=5</span></td><td style="color:var(--success);font-weight:600;">Self-canonical</td><td style="color:var(--success);font-weight:600;">No (OK)</td><td style="font-size:12px;">Correctly handled</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="section-gap">
+    <div class="section-title">Choose Your Pagination Strategy</div>
+    <div class="section-sub">Three valid approaches. Choose one and apply consistently across your site.</div>
+    <div class="pag-strat">
+      <div class="strat-card recommended">
+        <div class="strat-rec">Recommended</div>
+        <div class="strat-title">Self-referencing canonicals</div>
+        <div class="strat-desc">Each paginated page has a canonical pointing to itself. Page 1 = canonical to /blog/, page 2 = canonical to /blog/?page=2. Google can index all pages independently but understands the structure.</div>
+      </div>
+      <div class="strat-card">
+        <div class="strat-title">Canonical to page 1</div>
+        <div class="strat-desc">All paginated pages (page 2, 3, 4) have a canonical pointing to page 1. Only page 1 gets indexed. Pages 2+ are excluded from the sitemap. Simplest approach but hides content on deeper pages.</div>
+      </div>
+      <div class="strat-card">
+        <div class="strat-title">Parameter exclusion in GSC</div>
+        <div class="strat-desc">Configure Google Search Console to tell Google to ignore ?page= and ?size= parameters. Google then treats all paginated versions as the same page. Good for e-commerce filter pages.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

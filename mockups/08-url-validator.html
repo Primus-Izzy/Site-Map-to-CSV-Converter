@@ -1,0 +1,317 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sitemap Converter, URL Validator</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #F8F9FF; --surface: #FFFFFF; --surface2: #EEF2FF;
+    --primary: #6366F1; --primary-dark: #4F46E5; --primary-light: #E0E7FF;
+    --accent: #8B5CF6; --success: #22C55E; --warning: #F59E0B; --danger: #EF4444; --info: #3B82F6;
+    --ink: #1E1B4B; --ink2: #4338CA; --ink3: #6D28D9;
+    --border: #C7D2FE; --radius: 8px;
+  }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .topnav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 40px; height: 60px; display: flex; align-items: center; gap: 32px; position: sticky; top: 0; z-index: 100; box-shadow: 0 1px 8px rgba(99,102,241,0.08); }
+  .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+  .logo-icon { width: 32px; height: 32px; background: linear-gradient(135deg, var(--primary), var(--accent)); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .logo-text { font-size: 15px; font-weight: 700; color: var(--ink); }
+  .logo-text span { color: var(--primary); }
+  .nav-links { display: flex; gap: 4px; flex: 1; }
+  .nav-link { padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 500; color: #6B7280; text-decoration: none; transition: all 0.15s; }
+  .nav-link:hover { background: var(--surface2); color: var(--primary); }
+  .nav-link.active { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+  .btn { padding: 7px 16px; border-radius: var(--radius); font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-primary { background: var(--primary); color: white; box-shadow: 0 2px 8px rgba(99,102,241,0.3); }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--ink); }
+  .btn-outline:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+  .btn-danger { background: var(--danger); color: white; }
+  .page-wrapper { max-width: 1100px; margin: 0 auto; padding: 36px 40px; }
+  .page-header { margin-bottom: 28px; }
+  .page-title { font-size: 24px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+  .page-sub { font-size: 14px; color: #6B7280; }
+
+  .input-section { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .is-title { font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 14px; }
+  .input-tabs { display: flex; gap: 0; border-bottom: 2px solid var(--border); margin-bottom: 16px; }
+  .input-tab { padding: 8px 16px; font-size: 12px; font-weight: 600; color: #6B7280; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.15s; }
+  .input-tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+  .url-textarea { width: 100%; height: 120px; background: var(--bg); border: 1px solid var(--border); color: var(--ink); padding: 12px 14px; border-radius: var(--radius); font-size: 13px; font-family: monospace; outline: none; resize: vertical; transition: border-color 0.15s; }
+  .url-textarea:focus { border-color: var(--primary); }
+  .input-actions { display: flex; gap: 10px; margin-top: 12px; align-items: center; }
+  .url-count-badge { font-size: 12px; color: #6B7280; background: var(--surface2); border: 1px solid var(--border); padding: 4px 10px; border-radius: 20px; margin-left: auto; }
+
+  /* HEALTH SUMMARY */
+  .health-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 24px; }
+  .health-card { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.06); position: relative; overflow: hidden; }
+  .health-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+  .hc-ok::before { background: var(--success); }
+  .hc-redir::before { background: var(--warning); }
+  .hc-404::before { background: var(--danger); }
+  .hc-err::before { background: #9333EA; }
+  .hc-total::before { background: var(--primary); }
+  .hc-val { font-size: 26px; font-weight: 800; }
+  .hc-ok .hc-val { color: var(--success); }
+  .hc-redir .hc-val { color: var(--warning); }
+  .hc-404 .hc-val { color: var(--danger); }
+  .hc-err .hc-val { color: #9333EA; }
+  .hc-total .hc-val { color: var(--primary); }
+  .hc-lbl { font-size: 12px; color: #6B7280; margin-top: 4px; font-weight: 500; }
+  .hc-pct { font-size: 11px; color: #6B7280; margin-top: 3px; }
+
+  /* PROGRESS */
+  .progress-bar { height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden; margin-bottom: 8px; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--accent)); border-radius: 4px; }
+
+  /* TABLE */
+  .results-card { background: white; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.06); margin-bottom: 24px; }
+  .rc-header { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--surface2); }
+  .rc-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+  .filter-row { display: flex; gap: 8px; padding: 10px 18px; border-bottom: 1px solid var(--border); }
+  .filter-chip { background: var(--surface2); border: 1px solid var(--border); color: #6B7280; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 20px; cursor: pointer; transition: all 0.15s; }
+  .filter-chip:hover, .filter-chip.active { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+  .filter-chip.danger { border-color: rgba(239,68,68,0.3); color: var(--danger); }
+  .data-table { width: 100%; border-collapse: collapse; }
+  .data-table th { padding: 10px 14px; text-align: left; font-size: 11px; font-weight: 600; color: #6B7280; text-transform: uppercase; border-bottom: 1px solid var(--border); background: white; }
+  .data-table td { padding: 11px 14px; border-bottom: 1px solid rgba(199,210,254,0.4); font-size: 12px; color: #374151; }
+  .data-table tr:hover td { background: rgba(99,102,241,0.03); }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr.row-err td { background: rgba(239,68,68,0.04); }
+  .data-table tr.row-warn td { background: rgba(245,158,11,0.04); }
+
+  .url-cell { color: var(--primary); font-size: 11px; font-family: monospace; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+  .final-url { color: #6B7280; font-size: 11px; font-family: monospace; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+  .status-pill { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 20px; font-family: monospace; }
+  .sp-200 { background: rgba(34,197,94,0.12); color: var(--success); border: 1px solid rgba(34,197,94,0.25); }
+  .sp-301 { background: rgba(245,158,11,0.12); color: var(--warning); border: 1px solid rgba(245,158,11,0.25); }
+  .sp-404 { background: rgba(239,68,68,0.12); color: var(--danger); border: 1px solid rgba(239,68,68,0.25); }
+  .sp-500 { background: rgba(147,51,234,0.12); color: #9333EA; border: 1px solid rgba(147,51,234,0.25); }
+  .rt-val { font-family: monospace; font-size: 12px; }
+  .rt-fast { color: var(--success); }
+  .rt-slow { color: var(--warning); }
+  .fix-hint { font-size: 11px; color: #6B7280; font-style: italic; }
+
+  .export-row { display: flex; gap: 10px; }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <a class="logo" href="index.html">
+    <div class="logo-icon">🗺️</div>
+    <div class="logo-text">SiteMap<span>CSV</span></div>
+  </a>
+  <div class="nav-links">
+    <a class="nav-link" href="01-converter.html">Convert</a>
+    <a class="nav-link" href="02-analytics.html">Analytics</a>
+    <a class="nav-link" href="03-csv-to-xml.html">CSV → XML</a>
+    <a class="nav-link" href="04-compare.html">Compare</a>
+    <a class="nav-link" href="05-merger.html">Merge</a>
+    <a class="nav-link" href="06-bulk-processing.html">Bulk</a>
+    <a class="nav-link" href="07-scheduled-processing.html">Scheduled</a>
+    <a class="nav-link active" href="08-url-validator.html">Validate URLs</a>
+    <a class="nav-link" href="12-sitemap-validator.html">Validate XML</a>
+    <a class="nav-link" href="09-google-submission.html">GSC</a>
+    <a class="nav-link" href="10-sitemap-generator.html">Generate</a>
+    <a class="nav-link" href="11-api-access.html">API</a>
+    <a class="nav-link" href="13-history-manager.html">History</a>
+  </div>
+</nav>
+
+<div class="page-wrapper">
+  <div class="page-header">
+    <div class="page-title">✅ URL Validation & Health Check</div>
+    <div class="page-sub">Verify all URLs in your sitemap are live before submitting to Google. Check HTTP status, redirects, and response times.</div>
+  </div>
+
+  <!-- INPUT -->
+  <div class="input-section">
+    <div class="is-title">Input URLs to Validate</div>
+    <div class="input-tabs">
+      <div class="input-tab active">Paste URLs</div>
+      <div class="input-tab">Upload CSV</div>
+      <div class="input-tab">From Sitemap</div>
+    </div>
+    <textarea class="url-textarea" placeholder="Paste URLs here, one per line (up to 1,000 URLs)&#10;https://example.com/&#10;https://example.com/tech-news&#10;https://example.com/borehole-drilling-cost-nigeria&#10;…"></textarea>
+    <div class="input-actions">
+      <button class="btn btn-primary">✅ Check All URLs →</button>
+      <button class="btn btn-outline">📄 Load from Sitemap</button>
+      <div class="url-count-badge">0 / 1,000 URLs</div>
+    </div>
+  </div>
+
+  <!-- PROGRESS (while running) -->
+  <div style="background:white;border:1px solid var(--border);border-radius:12px;padding:16px 24px;margin-bottom:24px;box-shadow:0 1px 3px rgba(0,0,0,0.06);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <span style="font-size:13px;font-weight:600;color:var(--ink);">Checking URLs…</span>
+      <span style="font-size:12px;color:#6B7280;font-family:monospace;">900 / 900 checked</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" style="width:100%"></div></div>
+    <div style="font-size:12px;color:#6B7280;">All done · Total: 900 URLs · Took 48 seconds · Rate: ~18 req/sec</div>
+  </div>
+
+  <!-- HEALTH SUMMARY -->
+  <div class="health-grid">
+    <div class="health-card hc-total">
+      <div class="hc-val">900</div>
+      <div class="hc-lbl">Total Checked</div>
+    </div>
+    <div class="health-card hc-ok">
+      <div class="hc-val">843</div>
+      <div class="hc-lbl">200 OK</div>
+      <div class="hc-pct">93.7%</div>
+    </div>
+    <div class="health-card hc-redir">
+      <div class="hc-val">47</div>
+      <div class="hc-lbl">Redirects (3xx)</div>
+      <div class="hc-pct">5.2%</div>
+    </div>
+    <div class="health-card hc-404">
+      <div class="hc-val">8</div>
+      <div class="hc-lbl">Not Found (404)</div>
+      <div class="hc-pct">0.9%</div>
+    </div>
+    <div class="health-card hc-err">
+      <div class="hc-val">2</div>
+      <div class="hc-lbl">Server Errors</div>
+      <div class="hc-pct">0.2%</div>
+    </div>
+  </div>
+
+  <!-- RESULTS TABLE -->
+  <div class="results-card">
+    <div class="rc-header">
+      <div class="rc-title">Validation Results, 900 URLs</div>
+      <div class="export-row">
+        <button class="btn btn-danger" style="font-size:11px;padding:5px 10px;">🚩 Export Broken URLs CSV (10)</button>
+        <button class="btn btn-outline" style="font-size:11px;padding:5px 10px;">📥 Export All CSV</button>
+      </div>
+    </div>
+    <div class="filter-row">
+      <div class="filter-chip active">All (900)</div>
+      <div class="filter-chip">✓ OK (843)</div>
+      <div class="filter-chip">→ Redirects (47)</div>
+      <div class="filter-chip danger">✗ Broken (10)</div>
+    </div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>URL</th>
+          <th>Status</th>
+          <th>Final URL (after redirects)</th>
+          <th>Redirects</th>
+          <th>Response Time</th>
+          <th>Content Type</th>
+          <th>Fix Suggestion</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td style="color:#6B7280;font-family:monospace;">1</td>
+          <td><span class="url-cell">example.com/</span></td>
+          <td><span class="status-pill sp-200">200 OK</span></td>
+          <td>,</td>
+          <td style="font-family:monospace;color:#6B7280;">0</td>
+          <td><span class="rt-val rt-fast">312ms</span></td>
+          <td style="font-size:11px;color:#6B7280;">text/html</td>
+          <td>,</td>
+        </tr>
+        <tr>
+          <td style="color:#6B7280;font-family:monospace;">2</td>
+          <td><span class="url-cell">example.com/tech-news</span></td>
+          <td><span class="status-pill sp-200">200 OK</span></td>
+          <td>,</td>
+          <td style="font-family:monospace;color:#6B7280;">0</td>
+          <td><span class="rt-val rt-fast">284ms</span></td>
+          <td style="font-size:11px;color:#6B7280;">text/html</td>
+          <td>,</td>
+        </tr>
+        <tr class="row-warn">
+          <td style="color:#6B7280;font-family:monospace;">14</td>
+          <td><span class="url-cell">example.com/old-page</span></td>
+          <td><span class="status-pill sp-301">301 Redirect</span></td>
+          <td><span class="final-url">example.com/new-page</span></td>
+          <td style="font-family:monospace;color:var(--warning);">1</td>
+          <td><span class="rt-val rt-fast">198ms</span></td>
+          <td style="font-size:11px;color:#6B7280;">text/html</td>
+          <td><span class="fix-hint">Update sitemap URL to /new-page</span></td>
+        </tr>
+        <tr class="row-err">
+          <td style="color:#6B7280;font-family:monospace;">47</td>
+          <td><span class="url-cell">example.com/product-deleted</span></td>
+          <td><span class="status-pill sp-404">404 Not Found</span></td>
+          <td>,</td>
+          <td style="font-family:monospace;color:#6B7280;">0</td>
+          <td><span class="rt-val">421ms</span></td>
+          <td style="font-size:11px;color:#6B7280;">text/html</td>
+          <td><span class="fix-hint">Remove from sitemap</span></td>
+        </tr>
+        <tr class="row-warn">
+          <td style="color:#6B7280;font-family:monospace;">89</td>
+          <td><span class="url-cell">example.com/category/borehole</span></td>
+          <td><span class="status-pill sp-301">301 Redirect</span></td>
+          <td><span class="final-url">example.com/topics/borehole</span></td>
+          <td style="font-family:monospace;color:var(--warning);">2</td>
+          <td><span class="rt-val rt-slow">890ms</span></td>
+          <td style="font-size:11px;color:#6B7280;">text/html</td>
+          <td><span class="fix-hint">Update sitemap URL · 2 hops slows indexing</span></td>
+        </tr>
+        <tr class="row-err">
+          <td style="color:#6B7280;font-family:monospace;">234</td>
+          <td><span class="url-cell">example.com/author/john-doe</span></td>
+          <td><span class="status-pill sp-404">404 Not Found</span></td>
+          <td>,</td>
+          <td style="font-family:monospace;color:#6B7280;">0</td>
+          <td><span class="rt-val">338ms</span></td>
+          <td style="font-size:11px;color:#6B7280;">text/html</td>
+          <td><span class="fix-hint">Author page removed, remove from sitemap</span></td>
+        </tr>
+        <tr>
+          <td style="color:#6B7280;font-family:monospace;">348</td>
+          <td><span class="url-cell">example.com/borehole-drilling-cost-nigeria</span></td>
+          <td><span class="status-pill sp-200">200 OK</span></td>
+          <td>,</td>
+          <td style="font-family:monospace;color:#6B7280;">0</td>
+          <td><span class="rt-val rt-fast">261ms</span></td>
+          <td style="font-size:11px;color:#6B7280;">text/html</td>
+          <td>,</td>
+        </tr>
+        <tr class="row-err">
+          <td style="color:#6B7280;font-family:monospace;">412</td>
+          <td><span class="url-cell">example.com/broken-link-page</span></td>
+          <td><span class="status-pill sp-500">500 Error</span></td>
+          <td>,</td>
+          <td style="font-family:monospace;color:#6B7280;">0</td>
+          <td><span class="rt-val rt-slow">2,140ms</span></td>
+          <td style="font-size:11px;color:#6B7280;">text/html</td>
+          <td><span class="fix-hint">Server error, investigate and fix or remove</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <div style="padding:12px 18px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+      <span style="font-size:12px;color:#6B7280;">Showing 8 of 900 URLs</span>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-outline" style="font-size:11px;">← Prev</button>
+        <span style="font-size:12px;color:#6B7280;padding:6px 10px;">Page 1 / 18</span>
+        <button class="btn btn-outline" style="font-size:11px;">Next →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- USE CASE NOTE -->
+  <div style="background:linear-gradient(135deg,var(--primary-light),#F0F0FF);border:1px solid var(--border);border-radius:12px;padding:16px 22px;display:flex;align-items:center;gap:16px;">
+    <span style="font-size:24px;">💡</span>
+    <div style="flex:1;">
+      <div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:4px;">Use Case: Pre-Submission Validation</div>
+      <div style="font-size:13px;color:#6B7280;line-height:1.6;">After converting your sitemap to CSV and cleaning it up, run this URL validator before re-submitting to Google. Submitting broken URLs wastes your crawl budget and can negatively impact indexing. Fix all 404s and update redirecting URLs before submission.</div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

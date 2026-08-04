@@ -1,0 +1,235 @@
+import { XMLParser } from 'fast-xml-parser';
+import type { SitemapEntry, SitemapIndexEntry, ParseResult } from '@/types/sitemap';
+
+const MAX_SITEMAPS = parseInt(process.env.NEXT_PUBLIC_MAX_SITEMAPS || '50', 10);
+const MAX_ENTRIES = parseInt(process.env.NEXT_PUBLIC_MAX_ENTRIES || '250000', 10);
+const CONCURRENT_LIMIT = 5;
+
+const parser = new XMLParser({
+  ignoreAttributes: false,
+  attributeNamePrefix: '@_',
+  textNodeName: '#text',
+  // Keep every value a string. Otherwise a <priority>0.80</priority> becomes a
+  // number and a <lastmod>2024</lastmod> silently changes shape downstream.
+  parseTagValue: false,
+  parseAttributeValue: false,
+  trimValues: true,
+  processEntities: true,
+  htmlEntities: false,
+});
+
+/**
+ * fast-xml-parser returns a string for a plain element, but an object shaped
+ * `{ '#text': value, '@_attr': ... }` when the element carries attributes, and
+ * an array when the tag repeats. Everything downstream assumes a string.
+ */
+function toText(value: unknown): string | undefined {
+  if (value === null || value === undefined) return undefined;
+  if (typeof value === 'string') return value.trim() || undefined;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (Array.isArray(value)) return toText(value[0]);
+  if (typeof value === 'object') {
+    return toText((value as Record<string, unknown>)['#text']);
+  }
+  return undefined;
+}
+
+function toArray<T>(value: T | T[] | undefined | null): T[] {
+  if (value === null || value === undefined) return [];
+  return Array.isArray(value) ? value : [value];
+}
+
+const VALID_CHANGEFREQ = new Set([
+  'always',
+  'hourly',
+  'daily',
+  'weekly',
+  'monthly',
+  'yearly',
+  'never',
+]);
+
+function toPriority(value: unknown): number | undefined {
+  const text = toText(value);
+  if (text === undefined) return undefined;
+  const parsed = parseFloat(text);
+  if (Number.isNaN(parsed) || parsed < 0 || parsed > 1) return undefined;
+  return parsed;
+}
+
+function toChangefreq(value: unknown): SitemapEntry['changefreq'] {
+  const text = toText(value)?.toLowerCase();
+  if (text && VALID_CHANGEFREQ.has(text)) {
+    return text as SitemapEntry['changefreq'];
+  }
+  return undefined;
+}
+
+export function parseSitemap(xmlContent: string): ParseResult {
+  const errors: string[] = [];
+  let entries: SitemapEntry[] = [];
+  let isSitemapIndex = false;
+
+  if (typeof xmlContent !== 'string' || !xmlContent.trim()) {
+    return { entries: [], isSitemapIndex: false, errors: ['The file is empty'], totalUrls: 0 };
+  }
+
+  try {
+    const parsed = parser.parse(xmlContent);
+    let skippedInvalid = 0;
+
+    if (parsed.sitemapindex) {
+      isSitemapIndex = true;
+      const sitemaps = toArray<any>(parsed.sitemapindex.sitemap);
+
+      const mapped: SitemapIndexEntry[] = [];
+      for (const sitemap of sitemaps) {
+        const loc = toText(sitemap?.loc);
+        if (!loc) {
+          skippedInvalid++;
+          continue;
+        }
+        mapped.push({ loc, lastmod: toText(sitemap?.lastmod) });
+      }
+
+      if (mapped.length > MAX_SITEMAPS) {
+        errors.push(
+          `This index lists ${mapped.length} sitemaps; only the first ${MAX_SITEMAPS} will be fetched.`
+        );
+      }
+
+      entries = mapped.slice(0, MAX_SITEMAPS).map((sitemap) => ({
+        loc: sitemap.loc,
+        lastmod: sitemap.lastmod,
+      }));
+    } else if (parsed.urlset) {
+      const urls = toArray<any>(parsed.urlset.url);
+
+      for (const url of urls) {
+        const loc = toText(url?.loc);
+        if (!loc) {
+          skippedInvalid++;
+          continue;
+        }
+        entries.push({
+          loc,
+          lastmod: toText(url?.lastmod),
+          changefreq: toChangefreq(url?.changefreq),
+          priority: toPriority(url?.priority),
+        });
+        if (entries.length >= MAX_ENTRIES) {
+          errors.push(`Stopped after ${MAX_ENTRIES} URLs to keep the browser responsive.`);
+          break;
+        }
+      }
+    } else {
+      errors.push(
+        'This does not look like a sitemap: the root element must be <urlset> or <sitemapindex>.'
+      );
+    }
+
+    if (skippedInvalid > 0) {
+      errors.push(`Skipped ${skippedInvalid} entr${skippedInvalid === 1 ? 'y' : 'ies'} with no <loc> value.`);
+    }
+  } catch (error) {
+    errors.push(
+      `Could not parse the XML: ${error instanceof Error ? error.message : 'unknown error'}`
+    );
+  }
+
+  return {
+    entries,
+    isSitemapIndex,
+    errors,
+    totalUrls: entries.length,
+  };
+}
+
+export async function fetchAndParseSitemap(url: string): Promise<ParseResult> {
+  const errors: string[] = [];
+
+  try {
+    const response = await fetch('/api/fetch-sitemap', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+    });
+
+    let data: { success?: boolean; data?: string; error?: string };
+    try {
+      data = await response.json();
+    } catch {
+      return {
+        entries: [],
+        isSitemapIndex: false,
+        errors: [`Server returned an unreadable response (HTTP ${response.status})`],
+        totalUrls: 0,
+      };
+    }
+
+    if (!response.ok || !data.success || !data.data) {
+      errors.push(data.error || `Failed to fetch sitemap (HTTP ${response.status})`);
+      return { entries: [], isSitemapIndex: false, errors, totalUrls: 0 };
+    }
+
+    return parseSitemap(data.data);
+  } catch (error) {
+    errors.push(
+      `Could not reach the server: ${error instanceof Error ? error.message : 'unknown error'}`
+    );
+    return { entries: [], isSitemapIndex: false, errors, totalUrls: 0 };
+  }
+}
+
+export async function fetchSitemapIndex(
+  indexResult: ParseResult,
+  onProgress?: (completed: number, total: number) => void
+): Promise<ParseResult> {
+  const errors: string[] = [...indexResult.errors];
+  const allEntries: SitemapEntry[] = [];
+
+  const sitemapUrls = indexResult.entries.map((entry) => entry.loc).slice(0, MAX_SITEMAPS);
+  let completed = 0;
+  let truncated = false;
+
+  for (let i = 0; i < sitemapUrls.length && !truncated; i += CONCURRENT_LIMIT) {
+    const batch = sitemapUrls.slice(i, i + CONCURRENT_LIMIT);
+    const results = await Promise.allSettled(batch.map((url) => fetchAndParseSitemap(url)));
+
+    results.forEach((result, batchIndex) => {
+      const url = batch[batchIndex];
+      completed++;
+
+      if (result.status !== 'fulfilled') {
+        errors.push(`Failed to fetch ${url}: ${result.reason}`);
+        return;
+      }
+
+      const parseResult = result.value;
+      if (parseResult.errors.length > 0) {
+        errors.push(`${url}: ${parseResult.errors.join('; ')}`);
+      }
+
+      for (const entry of parseResult.entries) {
+        if (allEntries.length >= MAX_ENTRIES) {
+          truncated = true;
+          break;
+        }
+        allEntries.push({ ...entry, sitemapSource: url });
+      }
+    });
+
+    onProgress?.(completed, sitemapUrls.length);
+  }
+
+  if (truncated) {
+    errors.push(`Stopped after ${MAX_ENTRIES} URLs to keep the browser responsive.`);
+  }
+
+  return {
+    entries: allEntries,
+    isSitemapIndex: true,
+    errors,
+    totalUrls: allEntries.length,
+  };
+}

@@ -1,0 +1,270 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sitemap Converter, Sitemap Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #F8F9FF; --surface: #FFFFFF; --surface2: #EEF2FF;
+    --primary: #6366F1; --primary-dark: #4F46E5; --primary-light: #E0E7FF;
+    --accent: #8B5CF6; --success: #22C55E; --warning: #F59E0B; --danger: #EF4444; --info: #3B82F6;
+    --ink: #1E1B4B; --ink2: #4338CA; --ink3: #6D28D9;
+    --border: #C7D2FE; --radius: 8px;
+  }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .topnav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 40px; height: 60px; display: flex; align-items: center; gap: 32px; position: sticky; top: 0; z-index: 100; box-shadow: 0 1px 8px rgba(99,102,241,0.08); }
+  .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+  .logo-icon { width: 32px; height: 32px; background: linear-gradient(135deg, var(--primary), var(--accent)); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .logo-text { font-size: 15px; font-weight: 700; color: var(--ink); }
+  .logo-text span { color: var(--primary); }
+  .nav-links { display: flex; gap: 4px; flex: 1; }
+  .nav-link { padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 500; color: #6B7280; text-decoration: none; transition: all 0.15s; }
+  .nav-link:hover { background: var(--surface2); color: var(--primary); }
+  .nav-link.active { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+  .btn { padding: 7px 16px; border-radius: var(--radius); font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-primary { background: var(--primary); color: white; box-shadow: 0 2px 8px rgba(99,102,241,0.3); }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--ink); }
+  .btn-outline:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+  .btn-success { background: var(--success); color: white; }
+  .page-wrapper { max-width: 1100px; margin: 0 auto; padding: 36px 40px; }
+  .page-header { margin-bottom: 28px; }
+  .page-title { font-size: 24px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+  .page-sub { font-size: 14px; color: #6B7280; }
+
+  .main-layout { display: grid; grid-template-columns: 380px 1fr; gap: 24px; }
+
+  .form-card { background: white; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .fc-header { padding: 14px 18px; border-bottom: 1px solid var(--border); background: var(--surface2); }
+  .fc-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+  .fc-body { padding: 18px; }
+  .form-group { margin-bottom: 16px; }
+  .form-label { font-size: 11px; color: #6B7280; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 7px; }
+  .form-control { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--ink); padding: 9px 12px; border-radius: var(--radius); font-size: 13px; outline: none; font-family: 'Inter', sans-serif; transition: border-color 0.15s; }
+  .form-control:focus { border-color: var(--primary); }
+  .input-tabs { display: flex; gap: 0; border-bottom: 2px solid var(--border); margin-bottom: 14px; }
+  .input-tab { padding: 7px 14px; font-size: 12px; font-weight: 600; color: #6B7280; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.15s; }
+  .input-tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+  .url-textarea { width: 100%; height: 90px; background: var(--bg); border: 1px solid var(--border); color: var(--ink); padding: 10px 12px; border-radius: var(--radius); font-size: 12px; font-family: monospace; outline: none; resize: none; transition: border-color 0.15s; }
+  .url-textarea:focus { border-color: var(--primary); }
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .toggle-label { font-size: 13px; color: #374151; }
+  .toggle { width: 34px; height: 18px; border-radius: 9px; position: relative; cursor: pointer; }
+  .toggle.on { background: var(--primary); }
+  .toggle.off { background: #D1D5DB; }
+  .toggle::after { content: ''; position: absolute; width: 12px; height: 12px; background: white; border-radius: 50%; top: 3px; }
+  .toggle.on::after { left: 18px; }
+  .toggle.off::after { left: 4px; }
+  .priority-row { display: flex; align-items: center; gap: 8px; }
+  .priority-slider { flex: 1; accent-color: var(--primary); }
+
+  /* PREVIEW */
+  .preview-card { background: white; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .pc-header { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--surface2); }
+  .pc-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+  .xml-code { background: #1E1B4B; padding: 20px 24px; font-family: monospace; font-size: 12px; line-height: 1.8; color: #C7D2FE; overflow-x: auto; max-height: 380px; overflow-y: auto; }
+  .xml-tag { color: #818CF8; }
+  .xml-attr { color: #A5B4FC; }
+  .xml-val { color: #86EFAC; }
+  .xml-cmt { color: #4B5563; }
+  .pc-footer { padding: 14px 18px; border-top: 1px solid var(--border); }
+
+  /* STATS ROW */
+  .gen-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 20px; }
+  .gs-card { background: white; border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .gs-val { font-size: 20px; font-weight: 700; color: var(--primary); }
+  .gs-lbl { font-size: 11px; color: #6B7280; margin-top: 3px; }
+
+  .validation-check { background: rgba(34,197,94,0.08); border: 1px solid rgba(34,197,94,0.25); border-radius: 10px; padding: 14px 16px; margin-top: 14px; }
+  .vc-title { font-size: 13px; font-weight: 600; color: var(--success); margin-bottom: 8px; }
+  .vc-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #374151; margin-bottom: 5px; }
+  .vc-ok { color: var(--success); font-weight: 700; }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <a class="logo" href="index.html">
+    <div class="logo-icon">🗺️</div>
+    <div class="logo-text">SiteMap<span>CSV</span></div>
+  </a>
+  <div class="nav-links">
+    <a class="nav-link" href="01-converter.html">Convert</a>
+    <a class="nav-link" href="02-analytics.html">Analytics</a>
+    <a class="nav-link" href="03-csv-to-xml.html">CSV → XML</a>
+    <a class="nav-link" href="04-compare.html">Compare</a>
+    <a class="nav-link" href="05-merger.html">Merge</a>
+    <a class="nav-link" href="06-bulk-processing.html">Bulk</a>
+    <a class="nav-link" href="07-scheduled-processing.html">Scheduled</a>
+    <a class="nav-link" href="08-url-validator.html">Validate URLs</a>
+    <a class="nav-link" href="12-sitemap-validator.html">Validate XML</a>
+    <a class="nav-link" href="09-google-submission.html">GSC</a>
+    <a class="nav-link active" href="10-sitemap-generator.html">Generate</a>
+    <a class="nav-link" href="11-api-access.html">API</a>
+    <a class="nav-link" href="13-history-manager.html">History</a>
+  </div>
+</nav>
+
+<div class="page-wrapper">
+  <div class="page-header">
+    <div class="page-title">🏗️ Sitemap XML Generator</div>
+    <div class="page-sub">Generate a complete sitemap from scratch, paste URLs, crawl a domain, or upload a list. Includes image, video, and hreflang support.</div>
+  </div>
+
+  <div class="main-layout">
+    <!-- FORM -->
+    <div>
+      <div class="form-card">
+        <div class="fc-header"><div class="fc-title">Generator Settings</div></div>
+        <div class="fc-body">
+          <div class="form-group">
+            <label class="form-label">Input Method</label>
+            <div class="input-tabs">
+              <div class="input-tab active">Paste URLs</div>
+              <div class="input-tab">Crawl Domain</div>
+              <div class="input-tab">Upload File</div>
+            </div>
+            <textarea class="url-textarea" placeholder="Paste one URL per line&#10;https://example.com/&#10;https://example.com/tech-news&#10;https://example.com/borehole-guide&#10;…"></textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Default changefreq</label>
+            <select class="form-control">
+              <option>weekly</option>
+              <option>daily</option>
+              <option>monthly</option>
+              <option>yearly</option>
+              <option>always</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Default Priority (0.0–1.0)</label>
+            <div class="priority-row">
+              <input type="range" class="priority-slider" min="0" max="10" value="8">
+              <span style="font-size:13px;font-weight:700;color:var(--primary);width:30px;text-align:right;">0.8</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Include / Exclude Patterns</label>
+            <input class="form-control" type="text" placeholder="Include: /blog, /product, Exclude: /admin, /draft">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Advanced Options</label>
+            <div class="toggle-row">
+              <span class="toggle-label">Auto-split if &gt; 50,000 URLs</span>
+              <div class="toggle on"></div>
+            </div>
+            <div class="toggle-row">
+              <span class="toggle-label">Image sitemap support</span>
+              <div class="toggle on"></div>
+            </div>
+            <div class="toggle-row">
+              <span class="toggle-label">Video sitemap support</span>
+              <div class="toggle off"></div>
+            </div>
+            <div class="toggle-row">
+              <span class="toggle-label">Hreflang entries (multilingual)</span>
+              <div class="toggle off"></div>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <button class="btn btn-primary" style="width:100%;justify-content:center;padding:10px;">🏗️ Generate Sitemap XML</button>
+            <button class="btn btn-outline" style="width:100%;justify-content:center;font-size:11px;">✓ Validate Against Google Requirements</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PREVIEW -->
+    <div>
+      <div class="preview-card">
+        <div class="pc-header">
+          <div class="pc-title">Generated XML Preview</div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-outline" style="font-size:11px;padding:5px 10px;">📋 Copy XML</button>
+          </div>
+        </div>
+        <div class="xml-code"><span class="xml-cmt">&lt;?xml version="1.0" encoding="UTF-8"?&gt;</span>
+<span class="xml-tag">&lt;urlset</span> <span class="xml-attr">xmlns</span>=<span class="xml-val">"http://www.sitemaps.org/schemas/sitemap/0.9"</span>
+        <span class="xml-attr">xmlns:image</span>=<span class="xml-val">"http://www.google.com/schemas/sitemap-image/1.1"</span><span class="xml-tag">&gt;</span>
+
+  <span class="xml-cmt">&lt;!-- Generated by SitemapCSV · May 21, 2026 · 3,847 URLs --&gt;</span>
+
+  <span class="xml-tag">&lt;url&gt;</span>
+    <span class="xml-tag">&lt;loc&gt;</span><span class="xml-val">https://example.com/</span><span class="xml-tag">&lt;/loc&gt;</span>
+    <span class="xml-tag">&lt;lastmod&gt;</span><span class="xml-val">2026-05-21</span><span class="xml-tag">&lt;/lastmod&gt;</span>
+    <span class="xml-tag">&lt;changefreq&gt;</span><span class="xml-val">daily</span><span class="xml-tag">&lt;/changefreq&gt;</span>
+    <span class="xml-tag">&lt;priority&gt;</span><span class="xml-val">1.0</span><span class="xml-tag">&lt;/priority&gt;</span>
+  <span class="xml-tag">&lt;/url&gt;</span>
+
+  <span class="xml-tag">&lt;url&gt;</span>
+    <span class="xml-tag">&lt;loc&gt;</span><span class="xml-val">https://example.com/borehole-drilling-cost-nigeria</span><span class="xml-tag">&lt;/loc&gt;</span>
+    <span class="xml-tag">&lt;lastmod&gt;</span><span class="xml-val">2026-05-18</span><span class="xml-tag">&lt;/lastmod&gt;</span>
+    <span class="xml-tag">&lt;changefreq&gt;</span><span class="xml-val">weekly</span><span class="xml-tag">&lt;/changefreq&gt;</span>
+    <span class="xml-tag">&lt;priority&gt;</span><span class="xml-val">0.8</span><span class="xml-tag">&lt;/priority&gt;</span>
+    <span class="xml-tag">&lt;image:image&gt;</span>
+      <span class="xml-tag">&lt;image:loc&gt;</span><span class="xml-val">https://example.com/images/borehole-guide.jpg</span><span class="xml-tag">&lt;/image:loc&gt;</span>
+      <span class="xml-tag">&lt;image:title&gt;</span><span class="xml-val">Borehole Drilling Cost Guide Nigeria 2026</span><span class="xml-tag">&lt;/image:title&gt;</span>
+    <span class="xml-tag">&lt;/image:image&gt;</span>
+  <span class="xml-tag">&lt;/url&gt;</span>
+
+  <span class="xml-tag">&lt;url&gt;</span>
+    <span class="xml-tag">&lt;loc&gt;</span><span class="xml-val">https://example.com/africa-tech-startups-2025</span><span class="xml-tag">&lt;/loc&gt;</span>
+    <span class="xml-tag">&lt;lastmod&gt;</span><span class="xml-val">2026-05-15</span><span class="xml-tag">&lt;/lastmod&gt;</span>
+    <span class="xml-tag">&lt;changefreq&gt;</span><span class="xml-val">weekly</span><span class="xml-tag">&lt;/changefreq&gt;</span>
+    <span class="xml-tag">&lt;priority&gt;</span><span class="xml-val">0.8</span><span class="xml-tag">&lt;/priority&gt;</span>
+  <span class="xml-tag">&lt;/url&gt;</span>
+
+  <span class="xml-cmt">&lt;!-- … 3,844 more URLs --&gt;</span>
+
+<span class="xml-tag">&lt;/urlset&gt;</span></div>
+        <div class="pc-footer">
+          <div style="display:flex;gap:10px;margin-bottom:14px;">
+            <button class="btn btn-success" style="flex:1;justify-content:center;">⬇ Download sitemap.xml</button>
+            <button class="btn btn-outline" style="flex:1;justify-content:center;">⬇ sitemap-index.xml</button>
+          </div>
+          <div class="validation-check">
+            <div class="vc-title">✅ Ready for Google</div>
+            <div class="vc-row"><span class="vc-ok">✓</span> Valid XML structure</div>
+            <div class="vc-row"><span class="vc-ok">✓</span> 3,847 URLs, under 50,000 limit</div>
+            <div class="vc-row"><span class="vc-ok">✓</span> All lastmod dates in ISO 8601 format</div>
+            <div class="vc-row"><span class="vc-ok">✓</span> Priority values between 0.0 and 1.0</div>
+            <div class="vc-row"><span class="vc-ok">✓</span> File size 124 KB, under 50 MB limit</div>
+            <div class="vc-row"><span class="vc-ok">✓</span> UTF-8 encoding</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STATS -->
+      <div class="gen-stats">
+        <div class="gs-card">
+          <div class="gs-val">3,847</div>
+          <div class="gs-lbl">Total URLs</div>
+        </div>
+        <div class="gs-card">
+          <div class="gs-val" style="color:var(--success)">1</div>
+          <div class="gs-lbl">Sitemap files</div>
+        </div>
+        <div class="gs-card">
+          <div class="gs-val" style="color:var(--warning)">284</div>
+          <div class="gs-lbl">Images tagged</div>
+        </div>
+        <div class="gs-card">
+          <div class="gs-val">124 KB</div>
+          <div class="gs-lbl">File size</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>

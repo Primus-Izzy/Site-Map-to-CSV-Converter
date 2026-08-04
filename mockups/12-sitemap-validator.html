@@ -1,0 +1,299 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sitemap Converter, Sitemap XML Validator</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #F8F9FF; --surface: #FFFFFF; --surface2: #EEF2FF;
+    --primary: #6366F1; --primary-dark: #4F46E5; --primary-light: #E0E7FF;
+    --accent: #8B5CF6; --success: #22C55E; --warning: #F59E0B; --danger: #EF4444; --info: #3B82F6;
+    --ink: #1E1B4B; --ink2: #4338CA; --ink3: #6D28D9;
+    --border: #C7D2FE; --radius: 8px;
+  }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .topnav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 40px; height: 60px; display: flex; align-items: center; gap: 32px; position: sticky; top: 0; z-index: 100; box-shadow: 0 1px 8px rgba(99,102,241,0.08); }
+  .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+  .logo-icon { width: 32px; height: 32px; background: linear-gradient(135deg, var(--primary), var(--accent)); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .logo-text { font-size: 15px; font-weight: 700; color: var(--ink); }
+  .logo-text span { color: var(--primary); }
+  .nav-links { display: flex; gap: 4px; flex: 1; }
+  .nav-link { padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 500; color: #6B7280; text-decoration: none; transition: all 0.15s; }
+  .nav-link:hover { background: var(--surface2); color: var(--primary); }
+  .nav-link.active { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+  .btn { padding: 7px 16px; border-radius: var(--radius); font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-primary { background: var(--primary); color: white; box-shadow: 0 2px 8px rgba(99,102,241,0.3); }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--ink); }
+  .btn-outline:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+  .btn-success { background: var(--success); color: white; }
+  .page-wrapper { max-width: 1000px; margin: 0 auto; padding: 36px 40px; }
+  .page-header { margin-bottom: 28px; }
+  .page-title { font-size: 24px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+  .page-sub { font-size: 14px; color: #6B7280; }
+
+  /* INPUT */
+  .input-section { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .input-tabs { display: flex; gap: 0; border-bottom: 2px solid var(--border); margin-bottom: 16px; }
+  .input-tab { padding: 8px 16px; font-size: 12px; font-weight: 600; color: #6B7280; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.15s; }
+  .input-tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+  .url-input { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--ink); padding: 10px 14px; border-radius: var(--radius); font-size: 14px; outline: none; transition: border-color 0.15s; }
+  .url-input:focus { border-color: var(--primary); }
+  .input-actions { display: flex; gap: 10px; margin-top: 12px; }
+
+  /* VERDICT BANNER */
+  .verdict-ready { background: linear-gradient(90deg, rgba(34,197,94,0.1), rgba(34,197,94,0.05)); border: 2px solid rgba(34,197,94,0.35); border-radius: 12px; padding: 20px 24px; margin-bottom: 24px; display: flex; align-items: center; gap: 20px; }
+  .verdict-ready-icon { font-size: 40px; }
+  .vr-title { font-size: 18px; font-weight: 700; color: var(--success); margin-bottom: 4px; }
+  .vr-sub { font-size: 13px; color: #6B7280; }
+  .verdict-issues { background: rgba(239,68,68,0.06); border: 2px solid rgba(239,68,68,0.3); border-radius: 12px; padding: 20px 24px; margin-bottom: 24px; display: flex; align-items: center; gap: 20px; }
+  .verdict-issues-icon { font-size: 40px; }
+  .vi-title { font-size: 18px; font-weight: 700; color: var(--danger); margin-bottom: 4px; }
+  .vi-sub { font-size: 13px; color: #6B7280; }
+
+  /* SCORE ROW */
+  .score-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 24px; }
+  .score-card { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .sc-val { font-size: 28px; font-weight: 800; }
+  .sc-green { color: var(--success); }
+  .sc-red { color: var(--danger); }
+  .sc-yellow { color: var(--warning); }
+  .sc-lbl { font-size: 12px; color: #6B7280; margin-top: 4px; }
+
+  /* CHECKS TABLE */
+  .checks-card { background: white; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .cc-header { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--surface2); }
+  .cc-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+  .check-row { padding: 12px 18px; border-bottom: 1px solid rgba(199,210,254,0.4); display: flex; align-items: flex-start; gap: 14px; }
+  .check-row:last-child { border-bottom: none; }
+  .check-icon { font-size: 16px; flex-shrink: 0; margin-top: 2px; }
+  .check-name { font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 2px; }
+  .check-detail { font-size: 12px; color: #6B7280; }
+  .check-result { margin-left: auto; flex-shrink: 0; }
+  .cr-pass { color: var(--success); font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 4px; }
+  .cr-fail { color: var(--danger); font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 4px; }
+  .cr-warn { color: var(--warning); font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 4px; }
+
+  /* ERRORS TABLE */
+  .errors-card { background: white; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .data-table { width: 100%; border-collapse: collapse; }
+  .data-table th { padding: 10px 14px; text-align: left; font-size: 11px; font-weight: 600; color: #6B7280; text-transform: uppercase; border-bottom: 1px solid var(--border); background: var(--surface2); }
+  .data-table td { padding: 11px 14px; border-bottom: 1px solid rgba(199,210,254,0.4); font-size: 12px; color: #374151; }
+  .data-table tr:last-child td { border-bottom: none; }
+  .err-badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; }
+  .eb-error { background: rgba(239,68,68,0.1); color: var(--danger); border: 1px solid rgba(239,68,68,0.25); }
+  .eb-warn { background: rgba(245,158,11,0.1); color: var(--warning); border: 1px solid rgba(245,158,11,0.25); }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <a class="logo" href="index.html">
+    <div class="logo-icon">🗺️</div>
+    <div class="logo-text">SiteMap<span>CSV</span></div>
+  </a>
+  <div class="nav-links">
+    <a class="nav-link" href="01-converter.html">Convert</a>
+    <a class="nav-link" href="02-analytics.html">Analytics</a>
+    <a class="nav-link" href="03-csv-to-xml.html">CSV → XML</a>
+    <a class="nav-link" href="04-compare.html">Compare</a>
+    <a class="nav-link" href="05-merger.html">Merge</a>
+    <a class="nav-link" href="06-bulk-processing.html">Bulk</a>
+    <a class="nav-link" href="07-scheduled-processing.html">Scheduled</a>
+    <a class="nav-link" href="08-url-validator.html">Validate URLs</a>
+    <a class="nav-link active" href="12-sitemap-validator.html">Validate XML</a>
+    <a class="nav-link" href="09-google-submission.html">GSC</a>
+    <a class="nav-link" href="10-sitemap-generator.html">Generate</a>
+    <a class="nav-link" href="11-api-access.html">API</a>
+    <a class="nav-link" href="13-history-manager.html">History</a>
+  </div>
+</nav>
+
+<div class="page-wrapper">
+  <div class="page-header">
+    <div class="page-title">🔬 Sitemap XML Validator</div>
+    <div class="page-sub">Validate your sitemap against Google's sitemap protocol, ensure it's 100% ready for submission.</div>
+  </div>
+
+  <!-- INPUT -->
+  <div class="input-section">
+    <div class="input-tabs">
+      <div class="input-tab active">URL</div>
+      <div class="input-tab">Upload File</div>
+    </div>
+    <input class="url-input" type="url" value="https://example.com/sitemap.xml" placeholder="Enter sitemap URL…">
+    <div class="input-actions">
+      <button class="btn btn-primary">🔬 Validate Sitemap →</button>
+      <button class="btn btn-outline">Fix Common Issues Automatically</button>
+    </div>
+  </div>
+
+  <!-- VERDICT: ISSUES FOUND -->
+  <div class="verdict-issues">
+    <div class="verdict-issues-icon">⚠️</div>
+    <div style="flex:1;">
+      <div class="vi-title">47 Errors · 23 Warnings · 2,800 Passed, Not Yet Ready</div>
+      <div class="vi-sub">Your sitemap has issues that must be fixed before submitting to Google. See the error list below.</div>
+    </div>
+    <button class="btn btn-primary">⚡ Fix Common Issues</button>
+  </div>
+
+  <!-- SCORE ROW -->
+  <div class="score-row">
+    <div class="score-card">
+      <div class="sc-val sc-red">47</div>
+      <div class="sc-lbl">Errors (must fix)</div>
+    </div>
+    <div class="score-card">
+      <div class="sc-val sc-yellow">23</div>
+      <div class="sc-lbl">Warnings (recommended)</div>
+    </div>
+    <div class="score-card">
+      <div class="sc-val sc-green">2,800</div>
+      <div class="sc-lbl">Checks passed</div>
+    </div>
+  </div>
+
+  <!-- CHECKS LIST -->
+  <div class="checks-card">
+    <div class="cc-header">
+      <div class="cc-title">Validation Checks (9 checks)</div>
+      <span style="font-size:12px;color:#6B7280;">example.com/sitemap.xml</span>
+    </div>
+
+    <div class="check-row">
+      <div class="check-icon">✅</div>
+      <div style="flex:1;">
+        <div class="check-name">Valid XML Structure</div>
+        <div class="check-detail">Well-formed XML with correct namespace declaration (xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")</div>
+      </div>
+      <div class="check-result"><span class="cr-pass">✓ Pass</span></div>
+    </div>
+
+    <div class="check-row">
+      <div class="check-icon">✅</div>
+      <div style="flex:1;">
+        <div class="check-name">URL Count Under 50,000 Limit</div>
+        <div class="check-detail">3,847 URLs, well under Google's 50,000 URL limit per sitemap file</div>
+      </div>
+      <div class="check-result"><span class="cr-pass">✓ 3,847</span></div>
+    </div>
+
+    <div class="check-row">
+      <div class="check-icon">❌</div>
+      <div style="flex:1;">
+        <div class="check-name">lastmod Date Format (ISO 8601)</div>
+        <div class="check-detail">47 URLs have invalid lastmod format (e.g. "21/05/2026" instead of "2026-05-21"). Google requires ISO 8601 format.</div>
+      </div>
+      <div class="check-result"><span class="cr-fail">✗ 47 errors</span></div>
+    </div>
+
+    <div class="check-row">
+      <div class="check-icon">✅</div>
+      <div style="flex:1;">
+        <div class="check-name">Priority Values (0.0–1.0)</div>
+        <div class="check-detail">All priority values are between 0.0 and 1.0, valid</div>
+      </div>
+      <div class="check-result"><span class="cr-pass">✓ Pass</span></div>
+    </div>
+
+    <div class="check-row">
+      <div class="check-icon">✅</div>
+      <div style="flex:1;">
+        <div class="check-name">changefreq Values Valid</div>
+        <div class="check-detail">All changefreq values use valid strings (always/hourly/daily/weekly/monthly/yearly/never)</div>
+      </div>
+      <div class="check-result"><span class="cr-pass">✓ Pass</span></div>
+    </div>
+
+    <div class="check-row">
+      <div class="check-icon">⚠️</div>
+      <div style="flex:1;">
+        <div class="check-name">No Duplicate URLs</div>
+        <div class="check-detail">23 duplicate URLs found, Google will only index one instance. Duplicates waste crawl budget.</div>
+      </div>
+      <div class="check-result"><span class="cr-warn">⚠ 23 dupes</span></div>
+    </div>
+
+    <div class="check-row">
+      <div class="check-icon">✅</div>
+      <div style="flex:1;">
+        <div class="check-name">URL Length Under 2,048 Characters</div>
+        <div class="check-detail">All URLs are under the 2,048 character maximum</div>
+      </div>
+      <div class="check-result"><span class="cr-pass">✓ Pass</span></div>
+    </div>
+
+    <div class="check-row">
+      <div class="check-icon">✅</div>
+      <div style="flex:1;">
+        <div class="check-name">UTF-8 Encoding</div>
+        <div class="check-detail">File is correctly encoded in UTF-8 as required by the sitemap protocol</div>
+      </div>
+      <div class="check-result"><span class="cr-pass">✓ Pass</span></div>
+    </div>
+
+    <div class="check-row">
+      <div class="check-icon">✅</div>
+      <div style="flex:1;">
+        <div class="check-name">File Size Under 50 MB</div>
+        <div class="check-detail">File size: 124 KB, well under Google's 50 MB limit</div>
+      </div>
+      <div class="check-result"><span class="cr-pass">✓ 124 KB</span></div>
+    </div>
+  </div>
+
+  <!-- ERRORS TABLE -->
+  <div class="errors-card">
+    <div class="cc-header">
+      <div class="cc-title">Error Details (47 errors · 23 warnings)</div>
+      <button class="btn btn-outline" style="font-size:11px;padding:5px 10px;">📥 Export Error Report</button>
+    </div>
+    <table class="data-table">
+      <thead>
+        <tr><th>Type</th><th>URL</th><th>Field</th><th>Value Found</th><th>Expected</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="err-badge eb-error">Error</span></td>
+          <td style="font-size:11px;color:var(--primary);font-family:monospace;">/borehole-drilling-cost-nigeria</td>
+          <td style="font-family:monospace;font-size:12px;">lastmod</td>
+          <td style="font-family:monospace;font-size:12px;color:var(--danger);">21/05/2026</td>
+          <td style="font-family:monospace;font-size:12px;color:var(--success);">2026-05-21</td>
+        </tr>
+        <tr>
+          <td><span class="err-badge eb-error">Error</span></td>
+          <td style="font-size:11px;color:var(--primary);font-family:monospace;">/africa-tech-startups-2025</td>
+          <td style="font-family:monospace;font-size:12px;">lastmod</td>
+          <td style="font-family:monospace;font-size:12px;color:var(--danger);">15/05/2026</td>
+          <td style="font-family:monospace;font-size:12px;color:var(--success);">2026-05-15</td>
+        </tr>
+        <tr>
+          <td><span class="err-badge eb-warn">Warning</span></td>
+          <td style="font-size:11px;color:var(--primary);font-family:monospace;">/tech-news</td>
+          <td style="font-family:monospace;font-size:12px;">duplicate</td>
+          <td style="font-family:monospace;font-size:12px;color:var(--warning);">Appears 2 times</td>
+          <td style="font-family:monospace;font-size:12px;color:var(--success);">1 instance</td>
+        </tr>
+        <tr>
+          <td><span class="err-badge eb-warn">Warning</span></td>
+          <td style="font-size:11px;color:var(--primary);font-family:monospace;">/category/uncategorized</td>
+          <td style="font-family:monospace;font-size:12px;">duplicate</td>
+          <td style="font-family:monospace;font-size:12px;color:var(--warning);">Appears 3 times</td>
+          <td style="font-family:monospace;font-size:12px;color:var(--success);">1 instance</td>
+        </tr>
+      </tbody>
+    </table>
+    <div style="padding:12px 18px;border-top:1px solid var(--border);display:flex;gap:10px;align-items:center;">
+      <span style="font-size:12px;color:#6B7280;">Showing 4 of 70 issues</span>
+      <button class="btn btn-primary" style="margin-left:auto;font-size:12px;">⚡ Fix All Common Issues Automatically</button>
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>

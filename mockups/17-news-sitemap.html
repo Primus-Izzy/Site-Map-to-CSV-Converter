@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>News Sitemap Support, Site Map to CSV Converter</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --bg: #F8F9FF; --surface: #FFFFFF; --surface2: #EEF2FF; --primary: #6366F1; --primary-dark: #4F46E5; --primary-light: #E0E7FF; --accent: #8B5CF6; --success: #22C55E; --warning: #F59E0B; --danger: #EF4444; --ink: #1E1B4B; --ink2: #374151; --ink3: #6B7280; --border: #C7D2FE; --radius: 8px; }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .topnav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 32px; display: flex; align-items: center; gap: 16px; height: 52px; }
+  .nav-logo { font-weight: 800; font-size: 15px; color: var(--primary); text-decoration: none; }
+  .nav-sep { color: var(--ink3); }
+  .nav-page { font-size: 13px; color: var(--ink3); }
+  .nav-back { margin-left: auto; font-size: 12px; color: var(--primary); text-decoration: none; font-weight: 600; padding: 5px 12px; border: 1px solid var(--border); border-radius: var(--radius); transition: background 0.2s; }
+  .nav-back:hover { background: var(--primary-light); }
+  .page-hero { background: linear-gradient(135deg, #1E1B4B 0%, #6366F1 100%); padding: 48px 40px 40px; color: #fff; }
+  .hero-kicker { font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #A5B4FC; margin-bottom: 8px; }
+  .hero-title { font-size: 30px; font-weight: 800; margin-bottom: 8px; }
+  .hero-sub { font-size: 14px; color: rgba(255,255,255,0.8); max-width: 560px; line-height: 1.6; margin-bottom: 16px; }
+  .hero-note { font-size: 13px; color: #C7D2FE; font-style: italic; max-width: 520px; line-height: 1.6; background: rgba(255,255,255,0.06); padding: 10px 14px; border-radius: var(--radius); }
+  .main-wrap { max-width: 1100px; margin: 0 auto; padding: 32px 24px; display: grid; grid-template-columns: 1fr 360px; gap: 24px; }
+  .section-title { font-size: 17px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+  .section-sub { font-size: 13px; color: var(--ink3); margin-bottom: 16px; }
+  .section-gap { margin-bottom: 32px; }
+  .form-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 22px; margin-bottom: 20px; }
+  .form-title { font-size: 14px; font-weight: 700; color: var(--ink); margin-bottom: 14px; }
+  .form-group { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+  .form-label { font-size: 11px; font-weight: 600; color: var(--ink2); text-transform: uppercase; letter-spacing: 0.5px; }
+  .form-input { padding: 9px 12px; border: 1.5px solid var(--border); border-radius: var(--radius); font-size: 13px; font-family: 'Inter', sans-serif; color: var(--ink); outline: none; transition: border-color 0.2s; }
+  .form-input:focus { border-color: var(--primary); }
+  .form-select { padding: 9px 12px; border: 1.5px solid var(--border); border-radius: var(--radius); font-size: 13px; font-family: 'Inter', sans-serif; color: var(--ink); outline: none; cursor: pointer; background: var(--surface); }
+  .btn { display: block; width: 100%; padding: 11px 16px; border-radius: var(--radius); font-size: 14px; font-weight: 600; cursor: pointer; border: none; transition: all 0.2s; text-align: center; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .news-list { display: flex; flex-direction: column; gap: 10px; }
+  .news-item { background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 14px 18px; transition: border-color 0.2s; }
+  .news-item:hover { border-color: var(--primary); }
+  .news-title { font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 6px; }
+  .news-meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11px; color: var(--ink3); }
+  .news-kw { background: var(--primary-light); color: var(--primary-dark); font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 999px; }
+  .expiry-warning { display: flex; align-items: center; gap: 8px; background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.3); border-radius: var(--radius); padding: 10px 14px; font-size: 13px; color: #92400E; margin-bottom: 16px; }
+  .code-preview { background: #1E1B4B; border-radius: 10px; padding: 18px; font-family: 'Courier New', monospace; font-size: 11px; color: #A5B4FC; line-height: 1.8; overflow-x: auto; }
+  .code-green { color: #86EFAC; }
+  .code-yellow { color: #FCD34D; }
+  .sidebar { display: flex; flex-direction: column; gap: 18px; }
+  .info-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 20px; }
+  .info-title { font-size: 14px; font-weight: 700; color: var(--ink); margin-bottom: 12px; }
+  .info-list { display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--ink2); }
+  .info-item { display: flex; align-items: flex-start; gap: 8px; }
+  .cta-card { background: linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%); border-radius: 10px; padding: 20px; color: #fff; }
+  .cta-title { font-size: 14px; font-weight: 700; margin-bottom: 8px; }
+  .cta-desc { font-size: 13px; color: rgba(255,255,255,0.8); margin-bottom: 14px; line-height: 1.5; }
+  .btn-white { width: 100%; padding: 10px; background: #fff; color: var(--primary); border: none; border-radius: var(--radius); font-size: 13px; font-weight: 700; cursor: pointer; transition: opacity 0.2s; }
+  .btn-white:hover { opacity: 0.92; }
+</style>
+</head>
+<body>
+<nav class="topnav">
+  <a class="nav-logo" href="index.html">🗺️ Sitemap CSV</a>
+  <span class="nav-sep">/</span>
+  <span class="nav-page">News Sitemap</span>
+  <a class="nav-back" href="index.html">Back to Gallery</a>
+</nav>
+<div class="page-hero">
+  <div class="hero-kicker">Screen 17</div>
+  <h1 class="hero-title">News Sitemap Support</h1>
+  <p class="hero-sub">For media and news sites. Validate existing news sitemaps, generate new ones from CSV, and submit to Google News via GSC API.</p>
+  <div class="hero-note">News sitemaps expire after 48 hours. Ensure your CMS generates fresh ones automatically. We monitor yours and alert you if it goes stale.</div>
+</div>
+<div class="main-wrap">
+  <div>
+    <div class="expiry-warning">⏰ <strong>Warning:</strong> Your current news sitemap was last generated 52 hours ago. News sitemaps must be refreshed within 48 hours. Articles older than 48 hours should not be in a news sitemap.</div>
+
+    <div class="section-gap">
+      <div class="section-title">Current News Sitemap: example.com/news-sitemap.xml</div>
+      <div class="section-sub">28 articles found. 3 are older than 48 hours and should be removed. 1 is missing required fields.</div>
+      <div class="news-list">
+        <div class="news-item">
+          <div class="news-title">How Google's Latest Algorithm Update Affects Nigerian SMEs</div>
+          <div class="news-meta">
+            <span>Published: May 22, 2026 09:14</span>
+            <span style="color:var(--success);font-weight:600;">Within 48 hrs</span>
+            <span class="news-kw">SEO</span><span class="news-kw">Nigeria</span><span class="news-kw">Google</span>
+          </div>
+        </div>
+        <div class="news-item">
+          <div class="news-title">5 SEO Tools Every Nigerian Business Owner Should Know</div>
+          <div class="news-meta">
+            <span>Published: May 21, 2026 14:30</span>
+            <span style="color:var(--success);font-weight:600;">Within 48 hrs</span>
+            <span class="news-kw">Tools</span><span class="news-kw">Business</span>
+          </div>
+        </div>
+        <div class="news-item" style="border-color:var(--warning);">
+          <div class="news-title">What Is Technical SEO? A Beginner's Guide</div>
+          <div class="news-meta">
+            <span>Published: May 19, 2026 10:00</span>
+            <span style="color:var(--danger);font-weight:600;">Expired (74 hrs old)</span>
+            <span class="news-kw">SEO</span>
+          </div>
+        </div>
+        <div class="news-item" style="border-color:var(--danger);">
+          <div class="news-title" style="color:var(--danger);">Breaking: Startup Funding Announcement</div>
+          <div class="news-meta">
+            <span>Missing publication_date</span>
+            <span style="color:var(--danger);font-weight:600;">Missing required field</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-gap">
+      <div class="section-title">Generated News Sitemap XML</div>
+      <div class="code-preview">
+&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;<span class="code-green">urlset</span> xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:news="http://www.google.com/schemas/sitemap-news/0.9"&gt;
+  &lt;<span class="code-green">url</span>&gt;
+    &lt;<span class="code-green">loc</span>&gt;<span class="code-yellow">https://example.com/google-algorithm-update/</span>&lt;/loc&gt;
+    &lt;<span class="code-green">news:news</span>&gt;
+      &lt;<span class="code-green">news:publication</span>&gt;
+        &lt;<span class="code-green">news:name</span>&gt;TechBlog Nigeria&lt;/news:name&gt;
+        &lt;<span class="code-green">news:language</span>&gt;en&lt;/news:language&gt;
+      &lt;/news:publication&gt;
+      &lt;<span class="code-green">news:publication_date</span>&gt;2026-05-22T09:14:00+01:00&lt;/news:publication_date&gt;
+      &lt;<span class="code-green">news:title</span>&gt;How Google's Algorithm Update Affects Nigerian SMEs&lt;/news:title&gt;
+      &lt;<span class="code-green">news:keywords</span>&gt;SEO, Nigeria, Google Algorithm&lt;/news:keywords&gt;
+    &lt;/news:news&gt;
+  &lt;/url&gt;
+  &lt;!-- 24 more valid articles... --&gt;
+&lt;/urlset&gt;
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button style="padding:11px 20px;background:var(--primary);color:#fff;border:none;border-radius:var(--radius);font-size:14px;font-weight:600;cursor:pointer;">Download News Sitemap</button>
+        <button style="padding:11px 20px;background:transparent;color:var(--primary);border:1.5px solid var(--primary);border-radius:var(--radius);font-size:14px;font-weight:600;cursor:pointer;">Submit to Google News</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <div class="form-card">
+      <div class="form-title">Generate from CSV</div>
+      <div class="form-group"><label class="form-label">Publication Name</label><input class="form-input" type="text" value="TechBlog Nigeria" /></div>
+      <div class="form-group"><label class="form-label">Language Code</label><select class="form-select"><option>en (English)</option><option>fr (French)</option><option>yo (Yoruba)</option></select></div>
+      <div class="form-group"><label class="form-label">Upload CSV (URL, Title, Date, Keywords)</label><input class="form-input" type="file" accept=".csv" /></div>
+      <button class="btn btn-primary">Generate News Sitemap</button>
+    </div>
+
+    <div class="info-card">
+      <div class="info-title">News Sitemap Rules</div>
+      <div class="info-list">
+        <div class="info-item">✅ Only include articles published in last 48 hours</div>
+        <div class="info-item">✅ Must include news:title and news:publication_date</div>
+        <div class="info-item">✅ Language code must be ISO 639 format (en, fr, yo)</div>
+        <div class="info-item">✅ Keywords should be comma-separated (max 10)</div>
+        <div class="info-item">⚠️ Max 1,000 articles per news sitemap file</div>
+        <div class="info-item">⚠️ Do not include paginated article pages</div>
+      </div>
+    </div>
+
+    <div class="cta-card">
+      <div class="cta-title">Auto-Refresh Monitoring</div>
+      <div class="cta-desc">We monitor your news sitemap URL and alert you when it goes stale (over 48 hours without refresh). Never miss Google News eligibility.</div>
+      <button class="btn-white">Enable Auto-Monitoring</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>

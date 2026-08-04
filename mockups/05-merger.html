@@ -1,0 +1,438 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sitemap Merger, Combine Multiple Sitemaps</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #F8F9FF; --surface: #FFFFFF; --surface2: #EEF2FF;
+    --primary: #6366F1; --primary-dark: #4F46E5; --primary-light: #E0E7FF;
+    --accent: #8B5CF6;
+    --success: #22C55E; --warning: #F59E0B; --danger: #EF4444; --info: #3B82F6;
+    --ink: #1E1B4B; --border: #C7D2FE; --radius: 8px;
+  }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+
+  .topnav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 40px; height: 60px; display: flex; align-items: center; gap: 32px; position: sticky; top: 0; z-index: 100; box-shadow: 0 1px 8px rgba(99,102,241,0.08); }
+  .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+  .logo-icon { width: 32px; height: 32px; background: linear-gradient(135deg, var(--primary), var(--accent)); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .logo-text { font-size: 15px; font-weight: 700; color: var(--ink); }
+  .logo-text span { color: var(--primary); }
+  .nav-links { display: flex; gap: 4px; flex: 1; }
+  .nav-link { padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 500; color: #6B7280; text-decoration: none; cursor: pointer; transition: all 0.15s; }
+  .nav-link:hover { background: var(--surface2); color: var(--primary); }
+  .nav-link.active { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+  .btn { padding: 7px 16px; border-radius: var(--radius); font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-primary { background: var(--primary); color: white; box-shadow: 0 2px 8px rgba(99,102,241,0.3); }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--ink); }
+  .btn-outline:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+  .btn-success { background: var(--success); color: white; box-shadow: 0 2px 8px rgba(34,197,94,0.3); }
+
+  .page-wrapper { max-width: 1100px; margin: 0 auto; padding: 36px 40px; }
+  .page-title { font-size: 24px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+  .page-sub { font-size: 14px; color: #6B7280; margin-bottom: 32px; }
+
+  /* MAIN LAYOUT */
+  .main-layout { display: grid; grid-template-columns: 1fr 360px; gap: 24px; }
+
+  /* CARD */
+  .card { background: white; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.04); margin-bottom: 20px; }
+  .card-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .card-title { font-size: 14px; font-weight: 700; color: var(--ink); }
+  .card-body { padding: 20px; }
+
+  /* UPLOAD DROP ZONE */
+  .multi-drop-zone { border: 2px dashed var(--border); border-radius: 12px; padding: 32px; text-align: center; cursor: pointer; transition: all 0.2s; margin-bottom: 16px; }
+  .multi-drop-zone:hover { border-color: var(--primary); background: var(--surface2); }
+  .drop-icon { font-size: 32px; margin-bottom: 10px; }
+  .drop-title { font-size: 15px; font-weight: 600; color: var(--ink); margin-bottom: 6px; }
+  .drop-sub { font-size: 13px; color: #6B7280; }
+  .drop-sub strong { color: var(--primary); cursor: pointer; }
+
+  /* FILE LIST */
+  .file-list { display: flex; flex-direction: column; gap: 10px; }
+  .file-item { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; transition: all 0.15s; }
+  .file-item:hover { border-color: var(--primary); }
+  .file-item-num { width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: white; flex-shrink: 0; }
+  .file-item-icon { font-size: 18px; flex-shrink: 0; }
+  .file-item-info { flex: 1; }
+  .file-item-name { font-size: 13px; font-weight: 600; color: var(--ink); }
+  .file-item-meta { font-size: 11px; color: #6B7280; margin-top: 2px; display: flex; gap: 12px; }
+  .file-item-count { font-size: 14px; font-weight: 700; font-family: monospace; }
+  .file-item-actions { display: flex; gap: 6px; }
+  .icon-btn { width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--border); background: white; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 12px; transition: all 0.15s; }
+  .icon-btn:hover { border-color: var(--danger); background: rgba(239,68,68,0.05); }
+
+  /* MERGE FLOW VISUAL */
+  .merge-visual { display: flex; align-items: center; justify-content: center; padding: 20px 0; gap: 0; }
+  .mv-file { text-align: center; flex: 1; }
+  .mv-file-box { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border); background: white; font-size: 11px; font-weight: 600; color: var(--ink); }
+  .mv-file-count { font-size: 16px; font-weight: 700; font-family: monospace; }
+  .mv-arrow { color: var(--border); font-size: 20px; padding: 0 8px; }
+  .mv-plus { width: 28px; height: 28px; border-radius: 50%; background: var(--surface2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--primary); font-weight: 700; }
+  .mv-result { text-align: center; }
+  .mv-result-box { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 20px; border-radius: 10px; border: 2px solid var(--primary); background: var(--primary-light); font-size: 12px; font-weight: 700; color: var(--primary); }
+  .mv-result-count { font-size: 22px; font-weight: 800; font-family: monospace; }
+
+  /* MERGE OPTIONS */
+  .option-group { margin-bottom: 20px; }
+  .option-label { font-size: 12px; font-weight: 700; color: var(--ink); margin-bottom: 10px; }
+  .radio-options { display: flex; flex-direction: column; gap: 8px; }
+  .radio-opt { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); cursor: pointer; transition: all 0.15s; }
+  .radio-opt:hover { border-color: var(--primary); background: var(--surface2); }
+  .radio-opt.selected { border-color: var(--primary); background: var(--primary-light); }
+  .radio-circle { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--border); flex-shrink: 0; margin-top: 2px; display: flex; align-items: center; justify-content: center; }
+  .radio-opt.selected .radio-circle { border-color: var(--primary); background: var(--primary); }
+  .radio-opt.selected .radio-circle::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: white; }
+  .radio-opt-title { font-size: 13px; font-weight: 600; color: var(--ink); }
+  .radio-opt-desc { font-size: 11px; color: #6B7280; margin-top: 2px; }
+  .toggle-opt { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 8px; }
+  .toggle-switch { width: 40px; height: 22px; border-radius: 11px; cursor: pointer; position: relative; transition: background 0.2s; flex-shrink: 0; }
+  .toggle-switch.on { background: var(--primary); }
+  .toggle-switch.off { background: var(--border); }
+  .toggle-switch::after { content: ''; position: absolute; width: 16px; height: 16px; background: white; border-radius: 50%; top: 3px; left: 3px; transition: transform 0.2s; }
+  .toggle-switch.on::after { transform: translateX(18px); }
+
+  /* STATS SIDEBAR */
+  .stats-card { background: linear-gradient(135deg, var(--primary-dark), var(--accent)); border-radius: 14px; padding: 20px; margin-bottom: 16px; color: white; }
+  .stats-title { font-size: 13px; font-weight: 700; opacity: 0.85; margin-bottom: 16px; text-transform: uppercase; letter-spacing: 0.8px; }
+  .stats-big { font-size: 42px; font-weight: 800; line-height: 1; margin-bottom: 4px; font-family: monospace; }
+  .stats-big-label { font-size: 13px; opacity: 0.8; margin-bottom: 16px; }
+  .stats-breakdown { display: flex; flex-direction: column; gap: 8px; }
+  .stats-row { display: flex; justify-content: space-between; font-size: 12px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.15); }
+  .stats-row:last-child { border-bottom: none; }
+  .stats-row-key { opacity: 0.8; }
+  .stats-row-val { font-weight: 700; }
+
+  .sidebar-card { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+  .sidebar-title { font-size: 13px; font-weight: 700; color: var(--ink); margin-bottom: 14px; }
+  .dl-btn { width: 100%; background: linear-gradient(135deg, var(--primary), var(--accent)); color: white; border: none; border-radius: 10px; padding: 13px; font-size: 14px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 14px rgba(99,102,241,0.35); }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <a href="index.html" class="logo">
+    <div class="logo-icon">🗺️</div>
+    <div class="logo-text">Sitemap<span>CSV</span></div>
+  </a>
+  <div class="nav-links">
+    <a class="nav-link" href="01-converter.html">Converter</a>
+    <a class="nav-link" href="02-analytics.html">Analytics</a>
+    <a class="nav-link" href="03-csv-to-xml.html">CSV → XML</a>
+    <a class="nav-link" href="04-compare.html">Compare</a>
+    <a class="nav-link active" href="05-merger.html">Merger</a>
+    <a class="nav-link" style="color:#D97706">Bulk (Soon)</a>
+  </div>
+  <div style="display:flex;gap:8px">
+    <button class="btn btn-outline">Help</button>
+    <button class="btn btn-primary">+ Add Sitemap</button>
+  </div>
+</nav>
+
+<div class="page-wrapper">
+  <div class="page-title">Sitemap Merger</div>
+  <div class="page-sub">Upload multiple XML sitemaps and merge them into one clean, deduplicated sitemap</div>
+
+  <div class="main-layout">
+
+    <!-- LEFT COLUMN -->
+    <div>
+
+      <!-- UPLOAD ZONE -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Upload Sitemaps to Merge</div>
+          <div style="font-size:12px;color:#6B7280">3 files uploaded</div>
+        </div>
+        <div style="padding:16px">
+          <div class="multi-drop-zone">
+            <div class="drop-icon">📂</div>
+            <div class="drop-title">Drop multiple sitemaps here</div>
+            <div class="drop-sub">or <strong>click to browse</strong> · Select multiple .xml files · max 10 files</div>
+          </div>
+
+          <div class="file-list">
+            <div class="file-item">
+              <div class="file-item-num" style="background:var(--primary)">1</div>
+              <span class="file-item-icon">📄</span>
+              <div class="file-item-info">
+                <div class="file-item-name">blog-sitemap.xml</div>
+                <div class="file-item-meta">
+                  <span>📦 48 KB</span>
+                  <span>📅 21 May 2026</span>
+                  <span>✅ Valid</span>
+                </div>
+              </div>
+              <div class="file-item-count" style="color:var(--primary)">1,200</div>
+              <div class="file-item-actions">
+                <div class="icon-btn">↑</div>
+                <div class="icon-btn">↓</div>
+                <div class="icon-btn">×</div>
+              </div>
+            </div>
+
+            <div class="file-item">
+              <div class="file-item-num" style="background:var(--accent)">2</div>
+              <span class="file-item-icon">📄</span>
+              <div class="file-item-info">
+                <div class="file-item-name">products-sitemap.xml</div>
+                <div class="file-item-meta">
+                  <span>📦 34 KB</span>
+                  <span>📅 20 May 2026</span>
+                  <span>✅ Valid</span>
+                </div>
+              </div>
+              <div class="file-item-count" style="color:var(--accent)">850</div>
+              <div class="file-item-actions">
+                <div class="icon-btn">↑</div>
+                <div class="icon-btn">↓</div>
+                <div class="icon-btn">×</div>
+              </div>
+            </div>
+
+            <div class="file-item">
+              <div class="file-item-num" style="background:var(--success)">3</div>
+              <span class="file-item-icon">📄</span>
+              <div class="file-item-info">
+                <div class="file-item-name">resources-sitemap.xml</div>
+                <div class="file-item-meta">
+                  <span>📦 14 KB</span>
+                  <span>📅 18 May 2026</span>
+                  <span>✅ Valid</span>
+                </div>
+              </div>
+              <div class="file-item-count" style="color:var(--success)">340</div>
+              <div class="file-item-actions">
+                <div class="icon-btn">↑</div>
+                <div class="icon-btn">↓</div>
+                <div class="icon-btn">×</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MERGE VISUAL -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Merge Preview</div>
+          <div style="font-size:12px;color:#6B7280">Before deduplication</div>
+        </div>
+        <div class="card-body">
+          <div class="merge-visual">
+            <div class="mv-file">
+              <div class="mv-file-box">
+                <span>blog-sitemap.xml</span>
+                <span class="mv-file-count" style="color:var(--primary)">1,200</span>
+              </div>
+            </div>
+            <div class="mv-plus">+</div>
+            <div class="mv-file">
+              <div class="mv-file-box">
+                <span>products-sitemap.xml</span>
+                <span class="mv-file-count" style="color:var(--accent)">850</span>
+              </div>
+            </div>
+            <div class="mv-plus">+</div>
+            <div class="mv-file">
+              <div class="mv-file-box">
+                <span>resources-sitemap.xml</span>
+                <span class="mv-file-count" style="color:var(--success)">340</span>
+              </div>
+            </div>
+            <div class="mv-arrow">→</div>
+            <div class="mv-result">
+              <div class="mv-result-box">
+                <span>merged-sitemap.xml</span>
+                <span class="mv-result-count">2,156</span>
+                <span style="font-size:10px;opacity:0.8">234 duplicates removed</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- DEDUP DETAILS -->
+          <div style="background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.15);border-radius:8px;padding:12px 16px;margin-top:8px">
+            <div style="font-size:13px;font-weight:600;color:var(--danger);margin-bottom:6px">Duplicates Detected</div>
+            <div style="font-size:12px;color:#374151;line-height:1.6">
+              <div style="margin-bottom:3px">• 134 exact URL duplicates across blog + products sitemaps</div>
+              <div style="margin-bottom:3px">• 62 trailing-slash variants (e.g., /page vs /page/)</div>
+              <div>• 38 case-insensitive matches</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MERGE OPTIONS -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Merge Options</div>
+        </div>
+        <div class="card-body">
+
+          <div class="option-group">
+            <div class="option-label">Duplicate Handling</div>
+            <div class="radio-options">
+              <div class="radio-opt selected">
+                <div class="radio-circle"></div>
+                <div>
+                  <div class="radio-opt-title">Remove Duplicates (Recommended)</div>
+                  <div class="radio-opt-desc">Keep the first occurrence of each URL. 234 duplicates will be removed.</div>
+                </div>
+              </div>
+              <div class="radio-opt">
+                <div class="radio-circle"></div>
+                <div>
+                  <div class="radio-opt-title">Keep Latest lastmod</div>
+                  <div class="radio-opt-desc">When URL appears multiple times, keep the entry with the newest lastmod date.</div>
+                </div>
+              </div>
+              <div class="radio-opt">
+                <div class="radio-circle"></div>
+                <div>
+                  <div class="radio-opt-title">Keep All (No Dedup)</div>
+                  <div class="radio-opt-desc">Include all 2,390 URLs including duplicates. Not recommended for production use.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="option-group">
+            <div class="option-label">Sort Order</div>
+            <div class="radio-options">
+              <div class="radio-opt selected">
+                <div class="radio-circle"></div>
+                <div>
+                  <div class="radio-opt-title">By Priority (High → Low)</div>
+                </div>
+              </div>
+              <div class="radio-opt">
+                <div class="radio-circle"></div>
+                <div>
+                  <div class="radio-opt-title">By lastmod (Newest first)</div>
+                </div>
+              </div>
+              <div class="radio-opt">
+                <div class="radio-circle"></div>
+                <div>
+                  <div class="radio-opt-title">By Source File order</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="option-group" style="margin-bottom:0">
+            <div class="option-label">Additional Options</div>
+            <div class="toggle-opt">
+              <div>
+                <div style="font-size:13px;font-weight:500;color:var(--ink)">Add source tracking comment</div>
+                <div style="font-size:11px;color:#6B7280">&lt;!-- Source: products-sitemap.xml --&gt;</div>
+              </div>
+              <div class="toggle-switch on"></div>
+            </div>
+            <div class="toggle-opt">
+              <div>
+                <div style="font-size:13px;font-weight:500;color:var(--ink)">Normalize trailing slashes</div>
+                <div style="font-size:11px;color:#6B7280">Ensure all URLs end consistently with /</div>
+              </div>
+              <div class="toggle-switch on"></div>
+            </div>
+            <div class="toggle-opt" style="border-bottom:none;margin-bottom:0">
+              <div>
+                <div style="font-size:13px;font-weight:500;color:var(--ink)">Validate URLs before merge</div>
+                <div style="font-size:11px;color:#6B7280">Check for malformed URLs and HTTP status</div>
+              </div>
+              <div class="toggle-switch off"></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT SIDEBAR -->
+    <div>
+
+      <!-- MERGE STATS -->
+      <div class="stats-card">
+        <div class="stats-title">Merge Summary</div>
+        <div class="stats-big">2,156</div>
+        <div class="stats-big-label">URLs in merged sitemap</div>
+        <div class="stats-breakdown">
+          <div class="stats-row">
+            <span class="stats-row-key">Source files</span>
+            <span class="stats-row-val">3 sitemaps</span>
+          </div>
+          <div class="stats-row">
+            <span class="stats-row-key">Total before merge</span>
+            <span class="stats-row-val">2,390</span>
+          </div>
+          <div class="stats-row">
+            <span class="stats-row-key">Duplicates removed</span>
+            <span class="stats-row-val">234</span>
+          </div>
+          <div class="stats-row">
+            <span class="stats-row-key">Unique URLs</span>
+            <span class="stats-row-val">2,156</span>
+          </div>
+          <div class="stats-row">
+            <span class="stats-row-key">Est. file size</span>
+            <span class="stats-row-val">~84 KB</span>
+          </div>
+          <div class="stats-row">
+            <span class="stats-row-key">Google limit</span>
+            <span class="stats-row-val">✅ Under 50k</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- DOWNLOAD -->
+      <div class="sidebar-card">
+        <div class="sidebar-title">Download Merged Sitemap</div>
+        <button class="dl-btn">🗺️ Download merged-sitemap.xml</button>
+        <div style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <button class="btn btn-outline" style="font-size:12px;justify-content:center">📊 CSV</button>
+          <button class="btn btn-outline" style="font-size:12px;justify-content:center">{ } JSON</button>
+        </div>
+        <div style="margin-top:12px;font-size:11px;color:#6B7280;text-align:center">File will be downloaded to your browser</div>
+      </div>
+
+      <!-- SOURCE BREAKDOWN -->
+      <div class="sidebar-card">
+        <div class="sidebar-title">Source Breakdown</div>
+        <div>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid rgba(199,210,254,0.4);font-size:12px">
+            <span style="display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:2px;background:var(--primary);display:inline-block"></span>blog-sitemap.xml</span>
+            <span style="font-weight:700;color:var(--primary);font-family:monospace">1,080</span>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid rgba(199,210,254,0.4);font-size:12px">
+            <span style="display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:2px;background:var(--accent);display:inline-block"></span>products-sitemap.xml</span>
+            <span style="font-weight:700;color:var(--accent);font-family:monospace">752</span>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 0;font-size:12px">
+            <span style="display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:2px;background:var(--success);display:inline-block"></span>resources-sitemap.xml</span>
+            <span style="font-weight:700;color:var(--success);font-family:monospace">324</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- WARNINGS -->
+      <div style="background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.2);border-radius:12px;padding:16px">
+        <div style="font-size:13px;font-weight:600;color:var(--warning);margin-bottom:8px">⚠️ Notes</div>
+        <div style="font-size:12px;color:#374151;line-height:1.6">
+          <div style="margin-bottom:6px">• Google recommends max 50,000 URLs per sitemap. Your merged sitemap (2,156) is well within limit.</div>
+          <div>• Enable URL validation for production use to catch any broken links before publishing.</div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+</div>
+
+</body>
+</html>

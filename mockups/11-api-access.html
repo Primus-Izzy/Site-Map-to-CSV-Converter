@@ -1,0 +1,300 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sitemap Converter, API Access</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #F8F9FF; --surface: #FFFFFF; --surface2: #EEF2FF;
+    --primary: #6366F1; --primary-dark: #4F46E5; --primary-light: #E0E7FF;
+    --accent: #8B5CF6; --success: #22C55E; --warning: #F59E0B; --danger: #EF4444; --info: #3B82F6;
+    --ink: #1E1B4B; --ink2: #4338CA; --ink3: #6D28D9;
+    --border: #C7D2FE; --radius: 8px;
+  }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .topnav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 40px; height: 60px; display: flex; align-items: center; gap: 32px; position: sticky; top: 0; z-index: 100; box-shadow: 0 1px 8px rgba(99,102,241,0.08); }
+  .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+  .logo-icon { width: 32px; height: 32px; background: linear-gradient(135deg, var(--primary), var(--accent)); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .logo-text { font-size: 15px; font-weight: 700; color: var(--ink); }
+  .logo-text span { color: var(--primary); }
+  .nav-links { display: flex; gap: 4px; flex: 1; }
+  .nav-link { padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 500; color: #6B7280; text-decoration: none; transition: all 0.15s; }
+  .nav-link:hover { background: var(--surface2); color: var(--primary); }
+  .nav-link.active { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+  .btn { padding: 7px 16px; border-radius: var(--radius); font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-primary { background: var(--primary); color: white; box-shadow: 0 2px 8px rgba(99,102,241,0.3); }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--ink); }
+  .btn-outline:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+  .btn-danger-sm { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.25); color: var(--danger); }
+  .page-wrapper { max-width: 1100px; margin: 0 auto; padding: 36px 40px; }
+  .page-header { margin-bottom: 28px; }
+  .page-title { font-size: 24px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+  .page-sub { font-size: 14px; color: #6B7280; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 340px; gap: 24px; }
+  .section-card { background: white; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .sc-header { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--surface2); }
+  .sc-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+
+  /* API KEY */
+  .api-key-section { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .key-row { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .key-label { font-size: 11px; color: #6B7280; font-weight: 600; text-transform: uppercase; width: 60px; flex-shrink: 0; }
+  .key-val { font-family: monospace; font-size: 14px; color: var(--ink); flex: 1; letter-spacing: 1px; }
+  .base-url { font-family: monospace; font-size: 13px; color: var(--primary); background: var(--surface2); border: 1px solid var(--border); padding: 10px 14px; border-radius: var(--radius); margin-bottom: 16px; display: flex; align-items: center; gap: 10px; }
+
+  /* ENDPOINTS */
+  .endpoint-item { padding: 14px 18px; border-bottom: 1px solid rgba(199,210,254,0.4); display: flex; align-items: flex-start; gap: 12px; }
+  .endpoint-item:last-child { border-bottom: none; }
+  .method-badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; font-family: monospace; flex-shrink: 0; }
+  .m-post { background: rgba(34,197,94,0.12); color: var(--success); border: 1px solid rgba(34,197,94,0.25); }
+  .m-get { background: rgba(59,130,246,0.12); color: var(--info); border: 1px solid rgba(59,130,246,0.25); }
+  .endpoint-path { font-family: monospace; font-size: 13px; color: var(--ink); margin-bottom: 3px; }
+  .endpoint-desc { font-size: 12px; color: #6B7280; }
+
+  /* CODE BLOCKS */
+  .code-tabs { display: flex; border-bottom: 1px solid var(--border); }
+  .code-tab { padding: 10px 16px; font-size: 12px; font-weight: 600; cursor: pointer; color: #6B7280; border-bottom: 2px solid transparent; transition: all 0.15s; }
+  .code-tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+  .code-block { background: #1E1B4B; padding: 18px 20px; font-family: monospace; font-size: 12px; line-height: 1.7; color: #C7D2FE; overflow-x: auto; }
+  .ck { color: #A5B4FC; }
+  .cs { color: #86EFAC; }
+  .cc { color: #4B5563; }
+  .cn { color: #FCD34D; }
+
+  /* RATE TABLE */
+  .rate-table { width: 100%; border-collapse: collapse; }
+  .rate-table th { padding: 10px 14px; text-align: left; font-size: 11px; font-weight: 600; color: #6B7280; text-transform: uppercase; border-bottom: 1px solid var(--border); background: var(--surface2); }
+  .rate-table td { padding: 11px 14px; border-bottom: 1px solid rgba(199,210,254,0.4); font-size: 13px; color: #374151; }
+  .rate-table tr:last-child td { border-bottom: none; }
+  .active-plan { font-weight: 700; color: var(--primary); }
+
+  /* PRICING */
+  .pricing-note { background: var(--primary-light); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; font-size: 12px; color: var(--ink); margin-bottom: 14px; }
+
+  .usage-bar { height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden; margin: 8px 0 4px; }
+  .usage-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--accent)); border-radius: 4px; }
+
+  .form-control { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--ink); padding: 8px 12px; border-radius: var(--radius); font-size: 13px; outline: none; }
+  .form-control:focus { border-color: var(--primary); }
+  .form-label { font-size: 11px; color: #6B7280; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 6px; margin-top: 12px; }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <a class="logo" href="index.html">
+    <div class="logo-icon">🗺️</div>
+    <div class="logo-text">SiteMap<span>CSV</span></div>
+  </a>
+  <div class="nav-links">
+    <a class="nav-link" href="01-converter.html">Convert</a>
+    <a class="nav-link" href="02-analytics.html">Analytics</a>
+    <a class="nav-link" href="03-csv-to-xml.html">CSV → XML</a>
+    <a class="nav-link" href="04-compare.html">Compare</a>
+    <a class="nav-link" href="05-merger.html">Merge</a>
+    <a class="nav-link" href="06-bulk-processing.html">Bulk</a>
+    <a class="nav-link" href="07-scheduled-processing.html">Scheduled</a>
+    <a class="nav-link" href="08-url-validator.html">Validate URLs</a>
+    <a class="nav-link" href="12-sitemap-validator.html">Validate XML</a>
+    <a class="nav-link" href="09-google-submission.html">GSC</a>
+    <a class="nav-link" href="10-sitemap-generator.html">Generate</a>
+    <a class="nav-link active" href="11-api-access.html">API</a>
+    <a class="nav-link" href="13-history-manager.html">History</a>
+  </div>
+</nav>
+
+<div class="page-wrapper">
+  <div class="page-header">
+    <div class="page-title">⚡ API Documentation & Access</div>
+    <div class="page-sub">Integrate sitemap conversion and analysis into your own tools, pipelines, and dashboards.</div>
+  </div>
+
+  <!-- API KEYS -->
+  <div class="api-key-section">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <div style="font-size:14px;font-weight:600;color:var(--ink);">API Keys</div>
+      <button class="btn btn-primary" style="font-size:11px;padding:5px 12px;">+ Generate API Key</button>
+    </div>
+    <div class="key-row">
+      <span class="key-label">PROD</span>
+      <span class="key-val">sk-smt-••••••••••••••••••••••••••••••••••4A2B</span>
+      <button class="btn btn-outline" style="font-size:11px;padding:4px 10px;">👁 Reveal</button>
+      <button class="btn btn-outline" style="font-size:11px;padding:4px 10px;">📋 Copy</button>
+      <button class="btn btn-danger-sm" style="font-size:11px;padding:4px 10px;">Revoke</button>
+    </div>
+    <div class="key-row">
+      <span class="key-label">DEV</span>
+      <span class="key-val">sk-smt-••••••••••••••••••••••••••••••••••9C4D</span>
+      <button class="btn btn-outline" style="font-size:11px;padding:4px 10px;">👁 Reveal</button>
+      <button class="btn btn-outline" style="font-size:11px;padding:4px 10px;">📋 Copy</button>
+      <button class="btn btn-danger-sm" style="font-size:11px;padding:4px 10px;">Revoke</button>
+    </div>
+    <div class="base-url">
+      <span style="font-size:11px;color:#6B7280;font-weight:600;text-transform:uppercase;">BASE URL</span>
+      <span>https://api.sitemaptools.io/v1</span>
+      <button class="btn btn-outline" style="font-size:10px;padding:3px 8px;margin-left:auto;">Copy</button>
+    </div>
+    <div style="font-size:12px;color:#6B7280;margin-bottom:10px;">Usage this month:</div>
+    <div class="usage-bar"><div class="usage-fill" style="width:34%"></div></div>
+    <div style="font-size:12px;color:#6B7280;">3,400 / 10,000 API calls · Pro plan</div>
+  </div>
+
+  <div class="two-col">
+    <!-- LEFT: ENDPOINTS + CODE -->
+    <div>
+      <div class="section-card">
+        <div class="sc-header"><div class="sc-title">API Endpoints</div></div>
+        <div class="endpoint-item">
+          <span class="method-badge m-post">POST</span>
+          <div>
+            <div class="endpoint-path">/convert</div>
+            <div class="endpoint-desc">Submit a sitemap URL or file for conversion to CSV/JSON/Excel.</div>
+          </div>
+        </div>
+        <div class="endpoint-item">
+          <span class="method-badge m-get">GET</span>
+          <div>
+            <div class="endpoint-path">/jobs/{id}</div>
+            <div class="endpoint-desc">Check the status of a conversion job. Returns progress and result URL.</div>
+          </div>
+        </div>
+        <div class="endpoint-item">
+          <span class="method-badge m-get">GET</span>
+          <div>
+            <div class="endpoint-path">/jobs/{id}/download</div>
+            <div class="endpoint-desc">Download the converted file (CSV, JSON, or XLSX) once job is complete.</div>
+          </div>
+        </div>
+        <div class="endpoint-item">
+          <span class="method-badge m-post">POST</span>
+          <div>
+            <div class="endpoint-path">/compare</div>
+            <div class="endpoint-desc">Compare two sitemaps and return diff (added / removed / modified URLs).</div>
+          </div>
+        </div>
+        <div class="endpoint-item">
+          <span class="method-badge m-post">POST</span>
+          <div>
+            <div class="endpoint-path">/merge</div>
+            <div class="endpoint-desc">Merge multiple sitemaps into one, with deduplication options.</div>
+          </div>
+        </div>
+        <div class="endpoint-item">
+          <span class="method-badge m-post">POST</span>
+          <div>
+            <div class="endpoint-path">/validate</div>
+            <div class="endpoint-desc">Validate sitemap XML against Google's sitemap protocol requirements.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CODE EXAMPLES -->
+      <div class="section-card">
+        <div class="sc-header"><div class="sc-title">Code Examples</div></div>
+        <div class="code-tabs">
+          <div class="code-tab active">Python</div>
+          <div class="code-tab">JavaScript</div>
+          <div class="code-tab">PHP</div>
+          <div class="code-tab">cURL</div>
+        </div>
+        <div class="code-block"><span class="cc"># Install: pip install requests</span>
+<span class="ck">import</span> requests
+
+API_KEY = <span class="cs">"sk-smt-your-key-here"</span>
+BASE = <span class="cs">"https://api.sitemaptools.io/v1"</span>
+
+<span class="cc"># Convert a sitemap to CSV</span>
+response = requests.<span class="ck">post</span>(
+    <span class="cs">f"{BASE}/convert"</span>,
+    headers={<span class="cs">"Authorization"</span>: <span class="cs">f"Bearer {API_KEY}"</span>},
+    json={
+        <span class="cs">"url"</span>: <span class="cs">"https://example.com/sitemap.xml"</span>,
+        <span class="cs">"format"</span>: <span class="cs">"csv"</span>,
+        <span class="cs">"include_fields"</span>: [<span class="cs">"loc"</span>, <span class="cs">"lastmod"</span>, <span class="cs">"priority"</span>]
+    }
+)
+job_id = response.json()[<span class="cs">"job_id"</span>]
+
+<span class="cc"># Poll for completion</span>
+status = requests.<span class="ck">get</span>(
+    <span class="cs">f"{BASE}/jobs/{job_id}"</span>,
+    headers={<span class="cs">"Authorization"</span>: <span class="cs">f"Bearer {API_KEY}"</span>}
+).json()
+
+<span class="ck">if</span> status[<span class="cs">"status"</span>] == <span class="cs">"complete"</span>:
+    download_url = status[<span class="cs">"download_url"</span>]
+    <span class="ck">print</span>(<span class="cs">f"Download: {download_url}"</span>)</div>
+
+        <!-- WEBHOOK CONFIG -->
+        <div style="padding:14px 18px;border-top:1px solid var(--border);">
+          <div style="font-size:13px;font-weight:600;color:var(--ink);margin-bottom:8px;">🪝 Webhook, Job Completion</div>
+          <div style="font-size:12px;color:#6B7280;margin-bottom:10px;">Receive a POST request when a conversion job completes (no polling needed).</div>
+          <div style="display:flex;gap:8px;">
+            <input class="form-control" type="url" style="flex:1;" placeholder="https://yoursite.com/hooks/sitemap-done">
+            <button class="btn btn-primary" style="font-size:11px;white-space:nowrap;">Save Webhook</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: RATE LIMITS + PRICING -->
+    <div>
+      <div class="section-card">
+        <div class="sc-header"><div class="sc-title">Rate Limits by Plan</div></div>
+        <table class="rate-table">
+          <thead>
+            <tr><th>Plan</th><th>Calls/hr</th><th>Monthly</th><th>Max File</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Free</td><td>10</td><td>200</td><td>5 MB</td></tr>
+            <tr><td>Starter</td><td>60</td><td>2,000</td><td>20 MB</td></tr>
+            <tr><td class="active-plan">Pro ← You</td><td class="active-plan">300</td><td class="active-plan">10,000</td><td class="active-plan">50 MB</td></tr>
+            <tr><td>Agency</td><td>2,000</td><td>100,000</td><td>200 MB</td></tr>
+            <tr><td>Enterprise</td><td>Unlimited</td><td>Custom</td><td>Unlimited</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="section-card" style="margin-bottom:20px;">
+        <div class="sc-header"><div class="sc-title">API Pricing</div></div>
+        <div style="padding:16px 18px;">
+          <div class="pricing-note">
+            API access is included with Pro plan and above. Free plan has limited API access for testing.
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px 14px;">
+              <div style="font-size:13px;font-weight:600;color:var(--ink);">Pro, $29/month</div>
+              <div style="font-size:12px;color:#6B7280;margin-top:3px;">10,000 API calls · 300/hr · 50MB files</div>
+            </div>
+            <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px 14px;">
+              <div style="font-size:13px;font-weight:600;color:var(--ink);">Agency, $79/month</div>
+              <div style="font-size:12px;color:#6B7280;margin-top:3px;">100,000 API calls · 2,000/hr · 200MB files</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-card">
+        <div class="sc-header"><div class="sc-title">Usage This Month</div></div>
+        <div style="padding:16px 18px;">
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;justify-content:space-between;"><span style="font-size:12px;color:#6B7280;">POST /convert</span><span style="font-family:monospace;font-size:13px;font-weight:700;color:var(--ink);">2,841</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="font-size:12px;color:#6B7280;">GET /jobs/{id}</span><span style="font-family:monospace;font-size:13px;font-weight:700;color:var(--ink);">312</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="font-size:12px;color:#6B7280;">POST /compare</span><span style="font-family:monospace;font-size:13px;font-weight:700;color:var(--ink);">184</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="font-size:12px;color:#6B7280;">POST /merge</span><span style="font-family:monospace;font-size:13px;font-weight:700;color:var(--ink);">63</span></div>
+            <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;justify-content:space-between;"><span style="font-size:12px;color:var(--primary);font-weight:600;">Total</span><span style="font-family:monospace;font-size:14px;font-weight:700;color:var(--primary);">3,400</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>

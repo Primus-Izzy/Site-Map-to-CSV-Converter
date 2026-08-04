@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sitemap Change Monitoring, Site Map to CSV Converter</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --bg: #F8F9FF; --surface: #FFFFFF; --surface2: #EEF2FF; --primary: #6366F1; --primary-dark: #4F46E5; --primary-light: #E0E7FF; --accent: #8B5CF6; --success: #22C55E; --warning: #F59E0B; --danger: #EF4444; --ink: #1E1B4B; --ink2: #374151; --ink3: #6B7280; --border: #C7D2FE; --radius: 8px; }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .topnav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 32px; display: flex; align-items: center; gap: 16px; height: 52px; }
+  .nav-logo { font-weight: 800; font-size: 15px; color: var(--primary); text-decoration: none; }
+  .nav-sep { color: var(--ink3); }
+  .nav-page { font-size: 13px; color: var(--ink3); }
+  .nav-back { margin-left: auto; font-size: 12px; color: var(--primary); text-decoration: none; font-weight: 600; padding: 5px 12px; border: 1px solid var(--border); border-radius: var(--radius); transition: background 0.2s; }
+  .nav-back:hover { background: var(--primary-light); }
+  .page-hero { background: linear-gradient(135deg, #1E1B4B 0%, #312E81 100%); padding: 48px 40px 40px; color: #fff; }
+  .hero-kicker { font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #A5B4FC; margin-bottom: 8px; }
+  .hero-title { font-size: 30px; font-weight: 800; margin-bottom: 8px; }
+  .hero-sub { font-size: 14px; color: rgba(255,255,255,0.8); max-width: 560px; line-height: 1.6; }
+  .hero-case { display: inline-flex; align-items: center; gap: 10px; background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.3); border-radius: var(--radius); padding: 10px 16px; margin-top: 18px; font-size: 13px; color: #FCA5A5; }
+  .main-wrap { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+  .section-title { font-size: 18px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+  .section-sub { font-size: 13px; color: var(--ink3); margin-bottom: 18px; }
+  .section-gap { margin-bottom: 40px; }
+  .monitor-grid { display: grid; grid-template-columns: 1fr 320px; gap: 24px; }
+  .monitors-list { display: flex; flex-direction: column; gap: 14px; }
+  .monitor-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 20px 22px; transition: border-color 0.2s; }
+  .monitor-card:hover { border-color: var(--primary); }
+  .monitor-card.alert { border-left: 3px solid var(--danger); }
+  .monitor-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .monitor-status-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .dot-active { background: var(--success); }
+  .dot-alert { background: var(--danger); animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+  .monitor-url { font-family: monospace; font-size: 13px; color: var(--primary); font-weight: 600; flex: 1; }
+  .monitor-freq { font-size: 11px; color: var(--ink3); background: var(--surface2); padding: 3px 8px; border-radius: 999px; }
+  .monitor-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+  .mstat { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; text-align: center; }
+  .mstat-num { font-size: 18px; font-weight: 800; display: block; }
+  .mstat-label { font-size: 10px; color: var(--ink3); }
+  .num-green { color: var(--success); }
+  .num-red { color: var(--danger); }
+  .num-warn { color: var(--warning); }
+  .num-blue { color: #3B82F6; }
+  .monitor-alert-box { background: rgba(239,68,68,0.05); border: 1px solid rgba(239,68,68,0.2); border-radius: var(--radius); padding: 10px 14px; font-size: 13px; color: #991B1B; margin-bottom: 10px; }
+  .monitor-actions { display: flex; gap: 8px; }
+  .act-btn { font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: var(--radius); cursor: pointer; transition: all 0.2s; }
+  .act-btn-primary { background: var(--primary); color: #fff; border: none; }
+  .act-btn-primary:hover { background: var(--primary-dark); }
+  .act-btn-outline { background: transparent; color: var(--ink3); border: 1px solid var(--border); }
+  .act-btn-outline:hover { color: var(--ink); border-color: var(--ink3); }
+
+  /* CHANGE LOG */
+  .change-log { display: flex; flex-direction: column; gap: 0; }
+  .log-entry { display: flex; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .log-entry:last-child { border-bottom: none; }
+  .log-dot { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; margin-top: 2px; }
+  .log-add { background: rgba(34,197,94,0.15); color: var(--success); }
+  .log-remove { background: rgba(239,68,68,0.1); color: var(--danger); }
+  .log-update { background: rgba(245,158,11,0.1); color: var(--warning); }
+  .log-content { flex: 1; }
+  .log-title { font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 3px; }
+  .log-meta { font-size: 12px; color: var(--ink3); }
+  .log-count { font-size: 13px; font-weight: 700; }
+
+  /* SIDEBAR */
+  .sidebar { display: flex; flex-direction: column; gap: 16px; }
+  .setup-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 20px; }
+  .setup-title { font-size: 14px; font-weight: 700; color: var(--ink); margin-bottom: 14px; }
+  .form-group { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+  .form-label { font-size: 11px; font-weight: 600; color: var(--ink2); }
+  .form-input { padding: 8px 11px; border: 1.5px solid var(--border); border-radius: var(--radius); font-size: 13px; font-family: 'Inter', sans-serif; color: var(--ink); outline: none; transition: border-color 0.2s; }
+  .form-input:focus { border-color: var(--primary); }
+  .notif-options { display: flex; flex-direction: column; gap: 8px; }
+  .notif-row { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink2); }
+  .notif-check { accent-color: var(--primary); }
+  .btn-full { width: 100%; padding: 10px; background: var(--primary); color: #fff; border: none; border-radius: var(--radius); font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 12px; transition: background 0.2s; }
+  .btn-full:hover { background: var(--primary-dark); }
+  .notif-hist { display: flex; flex-direction: column; gap: 10px; }
+  .notif-item { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; }
+  .notif-title { font-size: 12px; font-weight: 600; color: var(--ink); margin-bottom: 3px; }
+  .notif-time { font-size: 11px; color: var(--ink3); }
+</style>
+</head>
+<body>
+<nav class="topnav">
+  <a class="nav-logo" href="index.html">🗺️ Sitemap CSV</a>
+  <span class="nav-sep">/</span>
+  <span class="nav-page">Sitemap Monitor</span>
+  <a class="nav-back" href="index.html">Back to Gallery</a>
+</nav>
+<div class="page-hero">
+  <div class="hero-kicker">Screen 18</div>
+  <h1 class="hero-title">Sitemap Change Monitoring Service</h1>
+  <p class="hero-sub">Monitor any live sitemap URL for changes. Know when URLs are added, removed, or when the sitemap count drops. Set it up once, know every time your sitemap changes.</p>
+  <div class="hero-case">🚨 Real alert sent at 9:14 AM on May 18: 247 URLs disappeared from your sitemap. We alerted you immediately.</div>
+</div>
+<div class="main-wrap">
+  <div class="section-title" style="margin-bottom:20px;">Active Monitors (3)</div>
+  <div class="monitor-grid">
+    <div>
+      <div class="monitors-list">
+
+        <div class="monitor-card alert">
+          <div class="monitor-header">
+            <div class="monitor-status-dot dot-alert"></div>
+            <span class="monitor-url">example.com/sitemap.xml</span>
+            <span class="monitor-freq">Daily</span>
+          </div>
+          <div class="monitor-stats">
+            <div class="mstat"><span class="mstat-num num-blue">2,847</span><span class="mstat-label">Current URLs</span></div>
+            <div class="mstat"><span class="mstat-num num-green">+14</span><span class="mstat-label">Added Today</span></div>
+            <div class="mstat"><span class="mstat-num num-red">-247</span><span class="mstat-label">Removed May 18</span></div>
+            <div class="mstat"><span class="mstat-num">30</span><span class="mstat-label">Days Monitored</span></div>
+          </div>
+          <div class="monitor-alert-box">Alert: On May 18 at 09:14 AM, 247 URLs were removed from this sitemap. This matches no scheduled content audit. Possible accidental deletion or plugin conflict.</div>
+          <div class="monitor-actions">
+            <button class="act-btn act-btn-primary">View Change Log</button>
+            <button class="act-btn act-btn-outline">Download Diff CSV</button>
+            <button class="act-btn act-btn-outline">Dismiss Alert</button>
+          </div>
+        </div>
+
+        <div class="monitor-card">
+          <div class="monitor-header">
+            <div class="monitor-status-dot dot-active"></div>
+            <span class="monitor-url">example.com/post-sitemap.xml</span>
+            <span class="monitor-freq">Hourly</span>
+          </div>
+          <div class="monitor-stats">
+            <div class="mstat"><span class="mstat-num num-blue">1,240</span><span class="mstat-label">Current URLs</span></div>
+            <div class="mstat"><span class="mstat-num num-green">+3</span><span class="mstat-label">Added Today</span></div>
+            <div class="mstat"><span class="mstat-num">0</span><span class="mstat-label">Removed</span></div>
+            <div class="mstat"><span class="mstat-num">45</span><span class="mstat-label">Days Monitored</span></div>
+          </div>
+          <div class="monitor-actions">
+            <button class="act-btn act-btn-primary">View History</button>
+            <button class="act-btn act-btn-outline">Settings</button>
+          </div>
+        </div>
+
+        <div class="monitor-card">
+          <div class="monitor-header">
+            <div class="monitor-status-dot dot-active"></div>
+            <span class="monitor-url">example.com/category-sitemap.xml</span>
+            <span class="monitor-freq">Weekly</span>
+          </div>
+          <div class="monitor-stats">
+            <div class="mstat"><span class="mstat-num num-blue">47</span><span class="mstat-label">Current URLs</span></div>
+            <div class="mstat"><span class="mstat-num">0</span><span class="mstat-label">Added This Week</span></div>
+            <div class="mstat"><span class="mstat-num">0</span><span class="mstat-label">Removed</span></div>
+            <div class="mstat"><span class="mstat-num">14</span><span class="mstat-label">Days Monitored</span></div>
+          </div>
+          <div class="monitor-actions">
+            <button class="act-btn act-btn-primary">View History</button>
+            <button class="act-btn act-btn-outline">Settings</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:28px;">
+        <div class="section-title">Change Log: example.com/sitemap.xml</div>
+        <div class="section-sub">Historical record of every change detected. Downloadable as CSV.</div>
+        <div class="change-log">
+          <div class="log-entry"><div class="log-dot log-add">+</div><div class="log-content"><div class="log-title">14 new URLs added to sitemap</div><div class="log-meta">May 22, 2026 · 10:00 AM</div></div><span class="log-count" style="color:var(--success);">+14</span></div>
+          <div class="log-entry"><div class="log-dot log-remove">-</div><div class="log-content"><div class="log-title">247 URLs removed from sitemap (Unexpected deletion)</div><div class="log-meta">May 18, 2026 · 09:14 AM · Alert sent</div></div><span class="log-count" style="color:var(--danger);">-247</span></div>
+          <div class="log-entry"><div class="log-dot log-add">+</div><div class="log-content"><div class="log-title">8 new URLs added</div><div class="log-meta">May 17, 2026 · 04:12 PM</div></div><span class="log-count" style="color:var(--success);">+8</span></div>
+          <div class="log-entry"><div class="log-dot log-update">~</div><div class="log-content"><div class="log-title">lastmod dates updated for 142 URLs</div><div class="log-meta">May 15, 2026 · 11:30 AM</div></div><span class="log-count" style="color:var(--warning);">142</span></div>
+          <div class="log-entry"><div class="log-dot log-add">+</div><div class="log-content"><div class="log-title">22 new URLs added</div><div class="log-meta">May 14, 2026 · 09:45 AM</div></div><span class="log-count" style="color:var(--success);">+22</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar">
+      <div class="setup-card">
+        <div class="setup-title">Add New Monitor</div>
+        <div class="form-group"><label class="form-label">Sitemap URL</label><input class="form-input" type="url" placeholder="https://yourdomain.com/sitemap.xml" /></div>
+        <div class="form-group"><label class="form-label">Check Frequency</label>
+          <select class="form-input" style="cursor:pointer;">
+            <option>Hourly</option>
+            <option selected>Daily</option>
+            <option>Weekly</option>
+          </select>
+        </div>
+        <div class="form-group"><label class="form-label">Alert When</label>
+          <div class="notif-options">
+            <label class="notif-row"><input type="checkbox" class="notif-check" checked /> Any URL added or removed</label>
+            <label class="notif-row"><input type="checkbox" class="notif-check" checked /> URL count drops by 10+</label>
+            <label class="notif-row"><input type="checkbox" class="notif-check" /> lastmod dates change</label>
+            <label class="notif-row"><input type="checkbox" class="notif-check" checked /> Sitemap returns error</label>
+          </div>
+        </div>
+        <div class="form-group"><label class="form-label">Notify via</label>
+          <div class="notif-options">
+            <label class="notif-row"><input type="checkbox" class="notif-check" checked /> Email</label>
+            <label class="notif-row"><input type="checkbox" class="notif-check" /> Slack Webhook</label>
+          </div>
+        </div>
+        <button class="btn-full">Start Monitoring</button>
+      </div>
+
+      <div class="setup-card">
+        <div class="setup-title">Recent Notifications</div>
+        <div class="notif-hist">
+          <div class="notif-item"><div class="notif-title" style="color:var(--danger);">247 URLs disappeared from sitemap</div><div class="notif-time">May 18, 2026 · 9:14 AM</div></div>
+          <div class="notif-item"><div class="notif-title">14 new URLs added to sitemap</div><div class="notif-time">May 22, 2026 · 10:00 AM</div></div>
+          <div class="notif-item"><div class="notif-title">Weekly report: 22 URLs added this week</div><div class="notif-time">May 21, 2026 · 8:00 AM</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,142 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Image Sitemap Generator, Site Map to CSV Converter</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --bg: #F8F9FF; --surface: #FFFFFF; --surface2: #EEF2FF; --primary: #6366F1; --primary-dark: #4F46E5; --primary-light: #E0E7FF; --accent: #8B5CF6; --success: #22C55E; --warning: #F59E0B; --danger: #EF4444; --ink: #1E1B4B; --ink2: #374151; --ink3: #6B7280; --border: #C7D2FE; --radius: 8px; }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .topnav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 32px; display: flex; align-items: center; gap: 16px; height: 52px; }
+  .nav-logo { font-weight: 800; font-size: 15px; color: var(--primary); text-decoration: none; }
+  .nav-sep { color: var(--ink3); }
+  .nav-page { font-size: 13px; color: var(--ink3); }
+  .nav-back { margin-left: auto; font-size: 12px; color: var(--primary); text-decoration: none; font-weight: 600; padding: 5px 12px; border: 1px solid var(--border); border-radius: var(--radius); transition: background 0.2s; }
+  .nav-back:hover { background: var(--primary-light); }
+  .page-hero { background: linear-gradient(135deg, #1E1B4B 0%, #7C3AED 100%); padding: 48px 40px 40px; color: #fff; }
+  .hero-kicker { font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #C4B5FD; margin-bottom: 8px; }
+  .hero-title { font-size: 30px; font-weight: 800; margin-bottom: 8px; }
+  .hero-sub { font-size: 14px; color: rgba(255,255,255,0.8); max-width: 560px; line-height: 1.6; }
+  .hero-stat { display: inline-flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: var(--radius); padding: 10px 16px; margin-top: 18px; font-size: 13px; }
+  .main-wrap { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+  .section-title { font-size: 18px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+  .section-sub { font-size: 13px; color: var(--ink3); margin-bottom: 18px; }
+  .section-gap { margin-bottom: 40px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 24px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px; display: inline-flex; }
+  .tab { padding: 8px 18px; border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer; border: none; background: none; color: var(--ink3); transition: all 0.2s; }
+  .tab.active { background: var(--primary); color: #fff; }
+  .stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 28px; }
+  .stat-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 16px; text-align: center; }
+  .stat-num { font-size: 26px; font-weight: 800; display: block; margin-bottom: 3px; }
+  .stat-label { font-size: 11px; color: var(--ink3); }
+  .image-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  .image-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; overflow: hidden; transition: border-color 0.2s; }
+  .image-card:hover { border-color: var(--primary); }
+  .image-card.has-issue { border-color: var(--danger); }
+  .img-thumb { height: 120px; background: linear-gradient(135deg, #EEF2FF 0%, #E0E7FF 100%); display: flex; align-items: center; justify-content: center; font-size: 40px; position: relative; }
+  .img-badge { position: absolute; top: 6px; right: 6px; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+  .badge-ok { background: rgba(34,197,94,0.1); color: var(--success); }
+  .badge-miss { background: rgba(239,68,68,0.1); color: var(--danger); }
+  .img-body { padding: 10px 12px; }
+  .img-name { font-size: 11px; font-family: monospace; color: var(--primary); margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .img-meta { font-size: 11px; color: var(--ink3); }
+  .img-issue { font-size: 11px; color: var(--danger); font-weight: 600; margin-top: 4px; }
+  .code-preview { background: #1E1B4B; border-radius: 10px; padding: 20px; font-family: 'Courier New', monospace; font-size: 12px; color: #A5B4FC; line-height: 1.8; margin-bottom: 20px; overflow-x: auto; }
+  .code-green { color: #86EFAC; }
+  .code-yellow { color: #FCD34D; }
+  .code-grey { color: #64748B; }
+  .download-bar { display: flex; gap: 10px; }
+  .btn-dl { padding: 11px 20px; background: var(--primary); color: #fff; border: none; border-radius: var(--radius); font-size: 14px; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+  .btn-dl:hover { background: var(--primary-dark); }
+  .btn-dl-outline { padding: 11px 20px; background: transparent; color: var(--primary); border: 1.5px solid var(--primary); border-radius: var(--radius); font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+  .btn-dl-outline:hover { background: var(--primary-light); }
+  .best-practice { background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 22px; }
+  .bp-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid #F0F0FF; font-size: 13px; color: var(--ink2); }
+  .bp-item:last-child { border-bottom: none; }
+  .bp-icon { font-size: 18px; flex-shrink: 0; }
+</style>
+</head>
+<body>
+<nav class="topnav">
+  <a class="nav-logo" href="index.html">🗺️ Sitemap CSV</a>
+  <span class="nav-sep">/</span>
+  <span class="nav-page">Image Sitemap</span>
+  <a class="nav-back" href="index.html">Back to Gallery</a>
+</nav>
+<div class="page-hero">
+  <div class="hero-kicker">Screen 16</div>
+  <h1 class="hero-title">Image Sitemap Generator and Analyzer</h1>
+  <p class="hero-sub">Find all images on your site, check for missing alt text, generate a valid image sitemap XML, and submit to Google. Google Image Search drives 22% of all web searches.</p>
+  <div class="hero-stat">📸 1,842 images found on example.com &nbsp;·&nbsp; 82 missing alt text &nbsp;·&nbsp; 0 image sitemap currently</div>
+</div>
+<div class="main-wrap">
+
+  <div class="tabs">
+    <button class="tab active">Analyze Existing</button>
+    <button class="tab">Generate New</button>
+    <button class="tab">Best Practices</button>
+  </div>
+
+  <div class="stat-row">
+    <div class="stat-card"><span class="stat-num" style="color:var(--primary);">1,842</span><span class="stat-label">Total Images Found</span></div>
+    <div class="stat-card"><span class="stat-num" style="color:var(--success);">1,760</span><span class="stat-label">Have Alt Text</span></div>
+    <div class="stat-card"><span class="stat-num" style="color:var(--danger);">82</span><span class="stat-label">Missing Alt Text</span></div>
+    <div class="stat-card"><span class="stat-num" style="color:var(--warning);">0</span><span class="stat-label">Image Sitemap Submitted</span></div>
+  </div>
+
+  <div class="section-gap">
+    <div class="section-title">Images with Issues (Showing 6 of 82)</div>
+    <div class="section-sub">These images are missing alt text, captions, or have accessibility issues that hurt image search ranking.</div>
+    <div class="image-grid">
+      <div class="image-card has-issue"><div class="img-thumb">🖼️<span class="img-badge badge-miss">No Alt</span></div><div class="img-body"><div class="img-name">hero-image-2026.jpg</div><div class="img-meta">1200x628px · 284KB</div><div class="img-issue">Missing alt attribute</div></div></div>
+      <div class="image-card has-issue"><div class="img-thumb">📸<span class="img-badge badge-miss">No Alt</span></div><div class="img-body"><div class="img-name">team-photo-lagos.jpg</div><div class="img-meta">800x533px · 142KB</div><div class="img-issue">Empty alt=""</div></div></div>
+      <div class="image-card"><div class="img-thumb">🖼️<span class="img-badge badge-ok">OK</span></div><div class="img-body"><div class="img-name">seo-guide-cover.png</div><div class="img-meta">600x400px · 98KB</div><div class="img-meta" style="color:var(--success);">Alt text present</div></div></div>
+      <div class="image-card has-issue"><div class="img-thumb">📷<span class="img-badge badge-miss">No Alt</span></div><div class="img-body"><div class="img-name">infographic-2025.png</div><div class="img-meta">1200x1800px · 412KB</div><div class="img-issue">Missing alt attribute</div></div></div>
+      <div class="image-card"><div class="img-thumb">🖼️<span class="img-badge badge-ok">OK</span></div><div class="img-body"><div class="img-name">blog-thumbnail-may.jpg</div><div class="img-meta">800x450px · 76KB</div><div class="img-meta" style="color:var(--success);">Alt text present</div></div></div>
+      <div class="image-card has-issue"><div class="img-thumb">🗺️<span class="img-badge badge-miss">No Alt</span></div><div class="img-body"><div class="img-name">logo-dark.svg</div><div class="img-meta">240x60px · 4KB</div><div class="img-issue">Missing alt attribute</div></div></div>
+    </div>
+  </div>
+
+  <div class="section-gap">
+    <div class="section-title">Generated Image Sitemap Preview</div>
+    <div class="section-sub">This XML will be generated and downloadable as image-sitemap.xml. Ready to submit to Google Search Console.</div>
+    <div class="code-preview">
+<span class="code-grey">&lt;?xml version="1.0" encoding="UTF-8"?&gt;</span>
+<span class="code-grey">&lt;urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"</span>
+<span class="code-grey">  xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"&gt;</span>
+
+  &lt;<span class="code-green">url</span>&gt;
+    &lt;<span class="code-green">loc</span>&gt;<span class="code-yellow">https://example.com/blog/seo-guide-2026/</span>&lt;/loc&gt;
+    &lt;<span class="code-green">image:image</span>&gt;
+      &lt;<span class="code-green">image:loc</span>&gt;<span class="code-yellow">https://example.com/images/seo-guide-cover.png</span>&lt;/image:loc&gt;
+      &lt;<span class="code-green">image:title</span>&gt;SEO Guide 2026 Cover Image&lt;/image:title&gt;
+      &lt;<span class="code-green">image:caption</span>&gt;thorough SEO guide for Nigerian businesses in 2026&lt;/image:caption&gt;
+      &lt;<span class="code-green">image:license</span>&gt;https://creativecommons.org/licenses/by/4.0/&lt;/image:license&gt;
+    &lt;/image:image&gt;
+  &lt;/url&gt;
+
+  <span class="code-grey">&lt;!-- 1,759 more URL entries... --&gt;</span>
+&lt;/urlset&gt;
+    </div>
+    <div class="download-bar">
+      <button class="btn-dl">Download image-sitemap.xml</button>
+      <button class="btn-dl-outline">Submit to GSC</button>
+    </div>
+  </div>
+
+  <div class="section-gap">
+    <div class="section-title">Best Practices</div>
+    <div class="best-practice">
+      <div class="bp-item"><span class="bp-icon">✅</span>Every image must have a descriptive alt attribute. Not empty, not "image123.jpg", but a description of what is shown.</div>
+      <div class="bp-item"><span class="bp-icon">✅</span>Use image:caption to add context about the image. This appears as image description in Google Image Search.</div>
+      <div class="bp-item"><span class="bp-icon">✅</span>Use image:license to specify copyright. Google may deprioritize images without license information.</div>
+      <div class="bp-item"><span class="bp-icon">✅</span>Include image URLs in your main XML sitemap via the image:image tag. A separate image sitemap is supplementary.</div>
+      <div class="bp-item"><span class="bp-icon">⚠️</span>Google Image Search drives 22% of web searches. Your image sitemap helps 0 images rank today. Adding this sitemap could drive meaningful image search traffic within 2-4 weeks.</div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

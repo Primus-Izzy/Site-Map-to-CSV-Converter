@@ -1,0 +1,320 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sitemap Compare, Diff Tool</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #F8F9FF; --surface: #FFFFFF; --surface2: #EEF2FF;
+    --primary: #6366F1; --primary-dark: #4F46E5; --primary-light: #E0E7FF;
+    --accent: #8B5CF6;
+    --success: #22C55E; --warning: #F59E0B; --danger: #EF4444; --info: #3B82F6;
+    --ink: #1E1B4B; --border: #C7D2FE; --radius: 8px;
+  }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+
+  .topnav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 40px; height: 60px; display: flex; align-items: center; gap: 32px; position: sticky; top: 0; z-index: 100; box-shadow: 0 1px 8px rgba(99,102,241,0.08); }
+  .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+  .logo-icon { width: 32px; height: 32px; background: linear-gradient(135deg, var(--primary), var(--accent)); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .logo-text { font-size: 15px; font-weight: 700; color: var(--ink); }
+  .logo-text span { color: var(--primary); }
+  .nav-links { display: flex; gap: 4px; flex: 1; }
+  .nav-link { padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 500; color: #6B7280; text-decoration: none; cursor: pointer; transition: all 0.15s; }
+  .nav-link:hover { background: var(--surface2); color: var(--primary); }
+  .nav-link.active { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+  .btn { padding: 7px 16px; border-radius: var(--radius); font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--ink); }
+  .btn-outline:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+
+  .page-wrapper { max-width: 1200px; margin: 0 auto; padding: 36px 40px; }
+  .page-title { font-size: 24px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+  .page-sub { font-size: 14px; color: #6B7280; margin-bottom: 28px; }
+
+  /* UPLOAD PANELS */
+  .upload-panels { display: grid; grid-template-columns: 1fr 60px 1fr; gap: 0; align-items: center; margin-bottom: 28px; }
+  .upload-panel { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+  .panel-label { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+  .panel-label.old { color: #7C3AED; }
+  .panel-label.new { color: var(--info); }
+  .panel-file { display: flex; align-items: center; gap: 10px; padding: 12px; background: var(--surface2); border-radius: 8px; border: 1px solid var(--border); cursor: pointer; transition: all 0.15s; }
+  .panel-file:hover { border-color: var(--primary); }
+  .panel-file-icon { font-size: 20px; }
+  .panel-file-info { flex: 1; }
+  .panel-file-name { font-size: 13px; font-weight: 600; color: var(--ink); }
+  .panel-file-meta { font-size: 11px; color: #6B7280; margin-top: 2px; }
+  .vs-circle { width: 48px; height: 48px; background: var(--primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 14px; font-weight: 700; margin: 0 auto; }
+
+  /* SUMMARY STATS */
+  .diff-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+  .diff-stat { background: white; border-radius: 12px; padding: 18px 20px; text-align: center; border: 2px solid; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+  .diff-stat.added { border-color: rgba(34,197,94,0.3); background: rgba(34,197,94,0.04); }
+  .diff-stat.removed { border-color: rgba(239,68,68,0.3); background: rgba(239,68,68,0.04); }
+  .diff-stat.modified { border-color: rgba(245,158,11,0.3); background: rgba(245,158,11,0.04); }
+  .diff-stat.unchanged { border-color: var(--border); background: white; }
+  .diff-stat-num { font-size: 36px; font-weight: 700; line-height: 1; margin-bottom: 6px; font-family: monospace; }
+  .diff-stat.added .diff-stat-num { color: var(--success); }
+  .diff-stat.removed .diff-stat-num { color: var(--danger); }
+  .diff-stat.modified .diff-stat-num { color: var(--warning); }
+  .diff-stat.unchanged .diff-stat-num { color: #9CA3AF; }
+  .diff-stat-label { font-size: 13px; font-weight: 600; }
+  .diff-stat.added .diff-stat-label { color: #16A34A; }
+  .diff-stat.removed .diff-stat-label { color: #DC2626; }
+  .diff-stat.modified .diff-stat-label { color: #D97706; }
+  .diff-stat.unchanged .diff-stat-label { color: #6B7280; }
+  .diff-stat-pct { font-size: 11px; color: #9CA3AF; margin-top: 3px; }
+
+  /* FILTERS */
+  .filter-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  .filter-btn { padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid var(--border); background: white; transition: all 0.15s; }
+  .filter-btn:hover { border-color: var(--primary); color: var(--primary); }
+  .filter-btn.active-all { background: var(--primary); color: white; border-color: var(--primary); }
+  .filter-btn.added { border-color: rgba(34,197,94,0.4); color: #16A34A; }
+  .filter-btn.added.active { background: var(--success); color: white; border-color: var(--success); }
+  .filter-btn.removed { border-color: rgba(239,68,68,0.4); color: #DC2626; }
+  .filter-btn.modified { border-color: rgba(245,158,11,0.4); color: #D97706; }
+  .filter-sep { flex: 1; }
+  .export-md-btn { padding: 7px 14px; border-radius: var(--radius); font-size: 12px; font-weight: 600; background: var(--ink); color: white; border: none; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+
+  /* DIFF TABLE */
+  .diff-table-wrap { background: white; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+  .diff-table { width: 100%; border-collapse: collapse; }
+  .diff-table th { padding: 10px 16px; text-align: left; font-size: 11px; font-weight: 700; color: var(--primary); text-transform: uppercase; letter-spacing: 0.6px; background: var(--surface2); border-bottom: 1px solid var(--border); }
+  .diff-table td { padding: 11px 16px; font-size: 12px; border-bottom: 1px solid rgba(199,210,254,0.3); }
+  .diff-table tr:last-child td { border-bottom: none; }
+  .diff-table tr:hover td { background: rgba(99,102,241,0.02); }
+  .diff-table tr.row-added td { background: rgba(34,197,94,0.04); }
+  .diff-table tr.row-removed td { background: rgba(239,68,68,0.04); }
+  .diff-table tr.row-modified td { background: rgba(245,158,11,0.04); }
+
+  .status-pill { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 20px; }
+  .pill-added { background: rgba(34,197,94,0.15); color: #16A34A; border: 1px solid rgba(34,197,94,0.25); }
+  .pill-removed { background: rgba(239,68,68,0.12); color: #DC2626; border: 1px solid rgba(239,68,68,0.2); }
+  .pill-modified { background: rgba(245,158,11,0.12); color: #D97706; border: 1px solid rgba(245,158,11,0.2); }
+  .pill-unchanged { background: rgba(107,114,128,0.08); color: #6B7280; border: 1px solid var(--border); }
+
+  .url-cell { color: var(--primary); font-weight: 500; max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .change-cell { font-size: 11px; color: #374151; }
+  .change-cell del { color: var(--danger); text-decoration: line-through; }
+  .change-cell ins { color: var(--success); text-decoration: none; font-weight: 600; }
+  .change-arrow { color: #9CA3AF; margin: 0 4px; }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <a href="index.html" class="logo">
+    <div class="logo-icon">🗺️</div>
+    <div class="logo-text">Sitemap<span>CSV</span></div>
+  </a>
+  <div class="nav-links">
+    <a class="nav-link" href="01-converter.html">Converter</a>
+    <a class="nav-link" href="02-analytics.html">Analytics</a>
+    <a class="nav-link" href="03-csv-to-xml.html">CSV → XML</a>
+    <a class="nav-link active" href="04-compare.html">Compare</a>
+    <a class="nav-link" href="05-merger.html">Merger</a>
+    <a class="nav-link" style="color:#D97706">Bulk (Soon)</a>
+  </div>
+  <div style="display:flex;gap:8px">
+    <button class="btn btn-outline">Help</button>
+    <button class="btn btn-primary">New Comparison</button>
+  </div>
+</nav>
+
+<div class="page-wrapper">
+  <div class="page-title">Sitemap Comparison</div>
+  <div class="page-sub">Diff two XML sitemaps to find added, removed, and modified URLs between versions</div>
+
+  <!-- UPLOAD PANELS -->
+  <div class="upload-panels">
+    <div class="upload-panel">
+      <div class="panel-label old">🕐 Sitemap A, Old Version</div>
+      <div class="panel-file">
+        <span class="panel-file-icon">📄</span>
+        <div class="panel-file-info">
+          <div class="panel-file-name">sitemap-2025-12-01.xml</div>
+          <div class="panel-file-meta">2,588 URLs · Dec 1, 2025 · 98 KB</div>
+        </div>
+        <span style="font-size:11px;background:rgba(124,58,237,0.1);color:var(--accent);padding:2px 7px;border-radius:4px;font-weight:600">Old</span>
+      </div>
+    </div>
+
+    <div style="text-align:center">
+      <div class="vs-circle">VS</div>
+    </div>
+
+    <div class="upload-panel">
+      <div class="panel-label new">🕒 Sitemap B, New Version</div>
+      <div class="panel-file">
+        <span class="panel-file-icon">📄</span>
+        <div class="panel-file-info">
+          <div class="panel-file-name">sitemap-2026-05-21.xml</div>
+          <div class="panel-file-meta">2,847 URLs · May 21, 2026 · 124 KB</div>
+        </div>
+        <span style="font-size:11px;background:rgba(59,130,246,0.1);color:var(--info);padding:2px 7px;border-radius:4px;font-weight:600">New</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- DIFF SUMMARY -->
+  <div class="diff-summary">
+    <div class="diff-stat added">
+      <div class="diff-stat-num">147</div>
+      <div class="diff-stat-label">+ Added</div>
+      <div class="diff-stat-pct">5.2% new URLs</div>
+    </div>
+    <div class="diff-stat removed">
+      <div class="diff-stat-num">23</div>
+      <div class="diff-stat-label">- Removed</div>
+      <div class="diff-stat-pct">0.8% removed</div>
+    </div>
+    <div class="diff-stat modified">
+      <div class="diff-stat-num">89</div>
+      <div class="diff-stat-label">~ Modified</div>
+      <div class="diff-stat-pct">lastmod or priority changed</div>
+    </div>
+    <div class="diff-stat unchanged">
+      <div class="diff-stat-num">2,588</div>
+      <div class="diff-stat-label">= Unchanged</div>
+      <div class="diff-stat-pct">91% identical</div>
+    </div>
+  </div>
+
+  <!-- FILTER ROW -->
+  <div class="filter-row">
+    <button class="filter-btn active-all">All Changes (259)</button>
+    <button class="filter-btn added">+ Added (147)</button>
+    <button class="filter-btn removed">- Removed (23)</button>
+    <button class="filter-btn modified">~ Modified (89)</button>
+    <button class="filter-btn">Unchanged</button>
+    <div class="filter-sep"></div>
+    <button class="export-md-btn">📄 Export Diff (Markdown)</button>
+    <button class="btn btn-outline" style="font-size:12px">📊 Export CSV</button>
+  </div>
+
+  <!-- DIFF TABLE -->
+  <div class="diff-table-wrap">
+    <table class="diff-table">
+      <thead>
+        <tr>
+          <th>Status</th>
+          <th>URL</th>
+          <th>Field Changes</th>
+          <th>Old Value</th>
+          <th>New Value</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="row-added">
+          <td><span class="status-pill pill-added">+ Added</span></td>
+          <td class="url-cell">/blog/ai-overviews-guide-2026/</td>
+          <td class="change-cell">New URL</td>
+          <td style="font-size:11px;color:#9CA3AF">,</td>
+          <td style="font-size:11px;color:#6B7280">All fields</td>
+        </tr>
+        <tr class="row-added">
+          <td><span class="status-pill pill-added">+ Added</span></td>
+          <td class="url-cell">/products/seo-pro-enterprise/</td>
+          <td class="change-cell">New URL</td>
+          <td style="font-size:11px;color:#9CA3AF">,</td>
+          <td style="font-size:11px;color:#6B7280">All fields</td>
+        </tr>
+        <tr class="row-added">
+          <td><span class="status-pill pill-added">+ Added</span></td>
+          <td class="url-cell">/blog/perplexity-seo-strategy/</td>
+          <td class="change-cell">New URL</td>
+          <td style="font-size:11px;color:#9CA3AF">,</td>
+          <td style="font-size:11px;color:#6B7280">All fields</td>
+        </tr>
+        <tr class="row-removed">
+          <td><span class="status-pill pill-removed">- Removed</span></td>
+          <td class="url-cell">/blog/seo-tools-2024-roundup/</td>
+          <td class="change-cell">URL removed</td>
+          <td style="font-size:11px;color:#DC2626">Was present</td>
+          <td style="font-size:11px;color:#9CA3AF">,</td>
+        </tr>
+        <tr class="row-removed">
+          <td><span class="status-pill pill-removed">- Removed</span></td>
+          <td class="url-cell">/old-pricing/</td>
+          <td class="change-cell">URL removed</td>
+          <td style="font-size:11px;color:#DC2626">Was present</td>
+          <td style="font-size:11px;color:#9CA3AF">,</td>
+        </tr>
+        <tr class="row-modified">
+          <td><span class="status-pill pill-modified">~ Modified</span></td>
+          <td class="url-cell">/blog/seo-best-practices-2026/</td>
+          <td class="change-cell">lastmod</td>
+          <td><span class="change-cell"><del>2025-01-10</del></span></td>
+          <td><span class="change-cell"><ins>2026-05-18</ins></span></td>
+        </tr>
+        <tr class="row-modified">
+          <td><span class="status-pill pill-modified">~ Modified</span></td>
+          <td class="url-cell">/pricing/</td>
+          <td class="change-cell">lastmod + priority</td>
+          <td><span class="change-cell"><del>2025-03-01</del> · <del>0.7</del></span></td>
+          <td><span class="change-cell"><ins>2026-04-01</ins> · <ins>0.9</ins></span></td>
+        </tr>
+        <tr class="row-modified">
+          <td><span class="status-pill pill-modified">~ Modified</span></td>
+          <td class="url-cell">/</td>
+          <td class="change-cell">changefreq</td>
+          <td><span class="change-cell"><del>weekly</del></span></td>
+          <td><span class="change-cell"><ins>daily</ins></span></td>
+        </tr>
+        <tr class="row-modified">
+          <td><span class="status-pill pill-modified">~ Modified</span></td>
+          <td class="url-cell">/blog/keyword-research-guide/</td>
+          <td class="change-cell">lastmod</td>
+          <td><span class="change-cell"><del>2024-11-20</del></span></td>
+          <td><span class="change-cell"><ins>2026-05-12</ins></span></td>
+        </tr>
+        <tr class="row-modified">
+          <td><span class="status-pill pill-modified">~ Modified</span></td>
+          <td class="url-cell">/about/</td>
+          <td class="change-cell">priority</td>
+          <td><span class="change-cell"><del>0.5</del></span></td>
+          <td><span class="change-cell"><ins>0.8</ins></span></td>
+        </tr>
+        <tr>
+          <td><span class="status-pill pill-unchanged">= Same</span></td>
+          <td class="url-cell">/contact/</td>
+          <td class="change-cell">No changes</td>
+          <td style="font-size:11px;color:#6B7280">monthly · 0.5</td>
+          <td style="font-size:11px;color:#6B7280">monthly · 0.5</td>
+        </tr>
+        <tr>
+          <td><span class="status-pill pill-unchanged">= Same</span></td>
+          <td class="url-cell">/resources/seo-checklist/</td>
+          <td class="change-cell">No changes</td>
+          <td style="font-size:11px;color:#6B7280">monthly · 0.7</td>
+          <td style="font-size:11px;color:#6B7280">monthly · 0.7</td>
+        </tr>
+        <tr class="row-added">
+          <td><span class="status-pill pill-added">+ Added</span></td>
+          <td class="url-cell">/blog/schema-for-ai-engines/</td>
+          <td class="change-cell">New URL</td>
+          <td style="font-size:11px;color:#9CA3AF">,</td>
+          <td style="font-size:11px;color:#6B7280">All fields</td>
+        </tr>
+        <tr class="row-removed">
+          <td><span class="status-pill pill-removed">- Removed</span></td>
+          <td class="url-cell">/categories/deprecated/</td>
+          <td class="change-cell">URL removed</td>
+          <td style="font-size:11px;color:#DC2626">Was present</td>
+          <td style="font-size:11px;color:#9CA3AF">,</td>
+        </tr>
+      </tbody>
+    </table>
+    <div style="padding:12px 20px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#6B7280;background:var(--surface2)">
+      <span>Showing 14 of 259 changes</span>
+      <span style="color:var(--primary);cursor:pointer;font-weight:500">Load more results →</span>
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>

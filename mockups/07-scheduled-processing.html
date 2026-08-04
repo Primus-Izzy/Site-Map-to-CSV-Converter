@@ -1,0 +1,317 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sitemap Converter, Scheduled Monitoring</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #F8F9FF; --surface: #FFFFFF; --surface2: #EEF2FF;
+    --primary: #6366F1; --primary-dark: #4F46E5; --primary-light: #E0E7FF;
+    --accent: #8B5CF6; --success: #22C55E; --warning: #F59E0B; --danger: #EF4444; --info: #3B82F6;
+    --ink: #1E1B4B; --ink2: #4338CA; --ink3: #6D28D9;
+    --border: #C7D2FE; --radius: 8px;
+  }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .topnav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 40px; height: 60px; display: flex; align-items: center; gap: 32px; position: sticky; top: 0; z-index: 100; box-shadow: 0 1px 8px rgba(99,102,241,0.08); }
+  .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+  .logo-icon { width: 32px; height: 32px; background: linear-gradient(135deg, var(--primary), var(--accent)); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .logo-text { font-size: 15px; font-weight: 700; color: var(--ink); }
+  .logo-text span { color: var(--primary); }
+  .nav-links { display: flex; gap: 4px; flex: 1; }
+  .nav-link { padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 500; color: #6B7280; text-decoration: none; transition: all 0.15s; }
+  .nav-link:hover { background: var(--surface2); color: var(--primary); }
+  .nav-link.active { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+  .btn { padding: 7px 16px; border-radius: var(--radius); font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-primary { background: var(--primary); color: white; box-shadow: 0 2px 8px rgba(99,102,241,0.3); }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--ink); }
+  .btn-outline:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+  .btn-success { background: var(--success); color: white; }
+  .page-wrapper { max-width: 1100px; margin: 0 auto; padding: 36px 40px; }
+  .page-header { margin-bottom: 28px; }
+  .page-title { font-size: 24px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+  .page-sub { font-size: 14px; color: #6B7280; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 380px; gap: 24px; margin-bottom: 24px; }
+
+  .monitors-list { }
+  .monitor-card { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); transition: all 0.15s; }
+  .monitor-card:hover { border-color: var(--primary); box-shadow: 0 4px 16px rgba(99,102,241,0.12); }
+  .mc-header { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+  .mc-icon { font-size: 20px; }
+  .mc-domain { font-size: 15px; font-weight: 700; color: var(--primary); }
+  .mc-url { font-size: 11px; color: #6B7280; font-family: monospace; margin-top: 2px; }
+  .mc-status { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .freq-badge { font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 10px; background: var(--primary-light); color: var(--primary); border: 1px solid var(--border); }
+  .last-checked { font-size: 11px; color: #6B7280; }
+  .mc-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+  .mc-stat { text-align: center; background: var(--surface2); border-radius: 8px; padding: 8px; }
+  .mc-stat-val { font-size: 16px; font-weight: 700; }
+  .mc-stat-lbl { font-size: 10px; color: #6B7280; margin-top: 2px; }
+  .mc-footer { display: flex; gap: 8px; }
+  .change-summary { background: linear-gradient(90deg, rgba(99,102,241,0.08), rgba(99,102,241,0.04)); border: 1px solid rgba(99,102,241,0.2); border-left: 3px solid var(--primary); border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; font-size: 12px; color: var(--ink); line-height: 1.6; }
+  .change-summary .add { color: var(--success); font-weight: 700; }
+  .change-summary .remove { color: var(--danger); font-weight: 700; }
+  .change-summary .modify { color: var(--warning); font-weight: 700; }
+
+  .form-card { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .form-title { font-size: 15px; font-weight: 700; color: var(--ink); margin-bottom: 18px; }
+  .form-group { margin-bottom: 16px; }
+  .form-label { font-size: 11px; color: #6B7280; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 7px; }
+  .form-control { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--ink); padding: 9px 12px; border-radius: var(--radius); font-size: 13px; outline: none; font-family: 'Inter', sans-serif; transition: border-color 0.15s; }
+  .form-control:focus { border-color: var(--primary); }
+  .freq-options { display: flex; gap: 6px; }
+  .freq-opt { padding: 7px 14px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid var(--border); background: transparent; color: #6B7280; transition: all 0.15s; }
+  .freq-opt.active { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+
+  /* HISTORY */
+  .history-section { background: white; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .hs-header { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--surface2); }
+  .hs-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+  .snapshot-row { padding: 12px 18px; border-bottom: 1px solid rgba(199,210,254,0.4); display: flex; align-items: center; gap: 14px; }
+  .snapshot-row:last-child { border-bottom: none; }
+  .snap-date { font-size: 12px; color: #6B7280; font-family: monospace; width: 130px; }
+  .snap-urls { font-size: 13px; font-weight: 600; color: var(--ink); flex: 1; }
+  .snap-change { font-size: 11px; font-weight: 600; }
+  .snap-change.pos { color: var(--success); }
+  .snap-change.neg { color: var(--danger); }
+  .snap-change.neu { color: #6B7280; }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <a class="logo" href="index.html">
+    <div class="logo-icon">🗺️</div>
+    <div class="logo-text">SiteMap<span>CSV</span></div>
+  </a>
+  <div class="nav-links">
+    <a class="nav-link" href="01-converter.html">Convert</a>
+    <a class="nav-link" href="02-analytics.html">Analytics</a>
+    <a class="nav-link" href="03-csv-to-xml.html">CSV → XML</a>
+    <a class="nav-link" href="04-compare.html">Compare</a>
+    <a class="nav-link" href="05-merger.html">Merge</a>
+    <a class="nav-link" href="06-bulk-processing.html">Bulk</a>
+    <a class="nav-link active" href="07-scheduled-processing.html">Scheduled</a>
+    <a class="nav-link" href="08-url-validator.html">Validate URLs</a>
+    <a class="nav-link" href="12-sitemap-validator.html">Validate XML</a>
+    <a class="nav-link" href="09-google-submission.html">GSC</a>
+    <a class="nav-link" href="10-sitemap-generator.html">Generate</a>
+    <a class="nav-link" href="11-api-access.html">API</a>
+    <a class="nav-link" href="13-history-manager.html">History</a>
+  </div>
+</nav>
+
+<div class="page-wrapper">
+  <div class="page-header">
+    <div class="page-title">⏰ Scheduled Sitemap Monitoring</div>
+    <div class="page-sub">Monitor your sitemap for changes automatically. Get notified when URLs are added, removed, or modified.</div>
+  </div>
+
+  <div class="two-col">
+    <!-- MONITORS -->
+    <div>
+      <div style="font-size:11px;font-weight:600;color:#6B7280;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:14px;">Active Monitors (3)</div>
+
+      <div class="monitor-card">
+        <div class="mc-header">
+          <div class="mc-icon">📄</div>
+          <div style="flex:1;">
+            <div class="mc-domain">example.com</div>
+            <div class="mc-url">https://example.com/sitemap.xml</div>
+          </div>
+          <div class="mc-status">
+            <span class="freq-badge">Daily · 06:00</span>
+            <span class="last-checked">Last: May 21 06:00 · Changes detected !</span>
+          </div>
+        </div>
+        <div class="change-summary">
+          Latest check (May 21 06:00): <span class="add">+24 URLs added</span> · <span class="remove">-3 URLs removed</span> · <span class="modify">12 lastmod updated</span>, Email sent to admin@example.com ✓
+        </div>
+        <div class="mc-stats">
+          <div class="mc-stat">
+            <div class="mc-stat-val" style="color:var(--primary)">3,847</div>
+            <div class="mc-stat-lbl">Current URLs</div>
+          </div>
+          <div class="mc-stat">
+            <div class="mc-stat-val" style="color:var(--success)">+24</div>
+            <div class="mc-stat-lbl">Added Today</div>
+          </div>
+          <div class="mc-stat">
+            <div class="mc-stat-val" style="color:var(--danger)">-3</div>
+            <div class="mc-stat-lbl">Removed</div>
+          </div>
+          <div class="mc-stat">
+            <div class="mc-stat-val" style="color:var(--warning)">12</div>
+            <div class="mc-stat-lbl">Modified</div>
+          </div>
+        </div>
+        <div class="mc-footer">
+          <button class="btn btn-outline" style="font-size:11px;">📥 Download Diff CSV</button>
+          <button class="btn btn-outline" style="font-size:11px;">📋 10 Snapshots</button>
+          <button class="btn btn-outline" style="font-size:11px;">⚙️ Edit</button>
+          <button class="btn btn-outline" style="font-size:11px;color:var(--danger);border-color:rgba(239,68,68,0.3);">Delete</button>
+        </div>
+      </div>
+
+      <div class="monitor-card">
+        <div class="mc-header">
+          <div class="mc-icon">📄</div>
+          <div style="flex:1;">
+            <div class="mc-domain">shop.ng</div>
+            <div class="mc-url">https://shop.ng/sitemap.xml</div>
+          </div>
+          <div class="mc-status">
+            <span class="freq-badge">Weekly · Sunday</span>
+            <span class="last-checked">Last: May 18 · No changes</span>
+          </div>
+        </div>
+        <div class="mc-stats">
+          <div class="mc-stat">
+            <div class="mc-stat-val" style="color:var(--primary)">2,140</div>
+            <div class="mc-stat-lbl">Current URLs</div>
+          </div>
+          <div class="mc-stat">
+            <div class="mc-stat-val" style="color:#6B7280">0</div>
+            <div class="mc-stat-lbl">Added</div>
+          </div>
+          <div class="mc-stat">
+            <div class="mc-stat-val" style="color:#6B7280">0</div>
+            <div class="mc-stat-lbl">Removed</div>
+          </div>
+          <div class="mc-stat">
+            <div class="mc-stat-val" style="color:#6B7280">0</div>
+            <div class="mc-stat-lbl">Modified</div>
+          </div>
+        </div>
+        <div class="mc-footer">
+          <button class="btn btn-outline" style="font-size:11px;">📋 7 Snapshots</button>
+          <button class="btn btn-outline" style="font-size:11px;">⚙️ Edit</button>
+        </div>
+      </div>
+
+      <div class="monitor-card">
+        <div class="mc-header">
+          <div class="mc-icon">📄</div>
+          <div style="flex:1;">
+            <div class="mc-domain">ewatersolutions.ng</div>
+            <div class="mc-url">https://ewatersolutions.ng/sitemap.xml</div>
+          </div>
+          <div class="mc-status">
+            <span class="freq-badge">Monthly · 1st</span>
+            <span class="last-checked">Last: May 1 · +12 added</span>
+          </div>
+        </div>
+        <div class="mc-footer">
+          <button class="btn btn-outline" style="font-size:11px;">📋 3 Snapshots</button>
+          <button class="btn btn-outline" style="font-size:11px;">⚙️ Edit</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: ADD MONITOR + HISTORY -->
+    <div style="display:flex;flex-direction:column;gap:16px;">
+      <!-- ADD FORM -->
+      <div class="form-card">
+        <div class="form-title">+ Add Monitored Sitemap</div>
+        <div class="form-group">
+          <label class="form-label">Sitemap URL</label>
+          <input class="form-control" type="url" placeholder="https://yoursite.com/sitemap.xml">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Check Frequency</label>
+          <div class="freq-options">
+            <button class="freq-opt active">Daily</button>
+            <button class="freq-opt">Weekly</button>
+            <button class="freq-opt">Monthly</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Notification Email</label>
+          <input class="form-control" type="email" placeholder="you@company.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Alert Threshold</label>
+          <select class="form-control">
+            <option>Any change (default)</option>
+            <option>5+ URLs added/removed</option>
+            <option>10% change in URL count</option>
+            <option>New URLs only</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center;">+ Add Monitor</button>
+      </div>
+
+      <!-- CHANGE HISTORY -->
+      <div class="history-section">
+        <div class="hs-header">
+          <div class="hs-title">Change History, example.com</div>
+          <button class="btn btn-outline" style="font-size:11px;padding:4px 8px;">⬇ Export All</button>
+        </div>
+        <div class="snapshot-row">
+          <div class="snap-date">May 21 06:00</div>
+          <div class="snap-urls">3,847 URLs</div>
+          <div class="snap-change pos">+24</div>
+          <div class="snap-change neg">-3</div>
+          <button class="btn btn-outline" style="font-size:10px;padding:3px 7px;">Diff</button>
+        </div>
+        <div class="snapshot-row">
+          <div class="snap-date">May 20 06:00</div>
+          <div class="snap-urls">3,826 URLs</div>
+          <div class="snap-change pos">+8</div>
+          <div class="snap-change neu">0</div>
+          <button class="btn btn-outline" style="font-size:10px;padding:3px 7px;">Diff</button>
+        </div>
+        <div class="snapshot-row">
+          <div class="snap-date">May 19 06:00</div>
+          <div class="snap-urls">3,818 URLs</div>
+          <div class="snap-change neu">0</div>
+          <div class="snap-change neg">-1</div>
+          <button class="btn btn-outline" style="font-size:10px;padding:3px 7px;">Diff</button>
+        </div>
+        <div class="snapshot-row">
+          <div class="snap-date">May 18 06:00</div>
+          <div class="snap-urls">3,819 URLs</div>
+          <div class="snap-change pos">+14</div>
+          <div class="snap-change neg">-2</div>
+          <button class="btn btn-outline" style="font-size:10px;padding:3px 7px;">Diff</button>
+        </div>
+        <div class="snapshot-row">
+          <div class="snap-date">May 17 06:00</div>
+          <div class="snap-urls">3,807 URLs</div>
+          <div class="snap-change neu">No change</div>
+          <div class="snap-change neu"></div>
+          <button class="btn btn-outline" style="font-size:10px;padding:3px 7px;">Diff</button>
+        </div>
+        <div style="padding:12px 18px;text-align:center;">
+          <button class="btn btn-outline" style="font-size:11px;">Load More Snapshots</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NEXT SCHEDULED CHECKS -->
+  <div style="background:white;border:1px solid var(--border);border-radius:12px;padding:16px 20px;box-shadow:0 1px 3px rgba(0,0,0,0.06);">
+    <div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:12px;">📅 Next Scheduled Checks</div>
+    <div style="display:flex;gap:20px;flex-wrap:wrap;">
+      <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px 16px;">
+        <div style="font-size:12px;color:#6B7280;margin-bottom:4px;">example.com</div>
+        <div style="font-size:14px;font-weight:700;color:var(--primary);">May 22 · 06:00 AM</div>
+      </div>
+      <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px 16px;">
+        <div style="font-size:12px;color:#6B7280;margin-bottom:4px;">shop.ng</div>
+        <div style="font-size:14px;font-weight:700;color:var(--primary);">May 25 · Sunday</div>
+      </div>
+      <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px 16px;">
+        <div style="font-size:12px;color:#6B7280;margin-bottom:4px;">ewatersolutions.ng</div>
+        <div style="font-size:14px;font-weight:700;color:var(--primary);">Jun 1 · Monthly</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deep XML Sitemap Validation, Site Map to CSV Converter</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #F8F9FF; --surface: #FFFFFF; --surface2: #EEF2FF;
+    --primary: #6366F1; --primary-dark: #4F46E5; --primary-light: #E0E7FF;
+    --accent: #8B5CF6; --success: #22C55E; --warning: #F59E0B; --danger: #EF4444; --info: #3B82F6;
+    --ink: #1E1B4B; --ink2: #4C1D95; --ink3: #6B7280;
+    --border: #C7D2FE; --radius: 8px;
+  }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .topnav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 32px; display: flex; align-items: center; gap: 16px; height: 52px; }
+  .nav-logo { font-weight: 800; font-size: 15px; color: var(--primary); text-decoration: none; }
+  .nav-sep { color: var(--ink3); }
+  .nav-page { font-size: 13px; color: var(--ink3); }
+  .nav-back { margin-left: auto; font-size: 12px; color: var(--primary); text-decoration: none; font-weight: 600; padding: 5px 12px; border: 1px solid var(--border); border-radius: var(--radius); transition: background 0.2s; }
+  .nav-back:hover { background: var(--primary-light); }
+
+  .page-hero { background: linear-gradient(135deg, #1E1B4B 0%, #4F46E5 100%); padding: 48px 40px 40px; color: #fff; }
+  .hero-kicker { font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #A5B4FC; margin-bottom: 8px; }
+  .hero-title { font-size: 30px; font-weight: 800; margin-bottom: 8px; }
+  .hero-sub { font-size: 14px; color: rgba(255,255,255,0.8); max-width: 560px; line-height: 1.6; margin-bottom: 16px; }
+  .hero-note { font-size: 13px; color: #C7D2FE; font-style: italic; max-width: 560px; line-height: 1.6; padding-left: 12px; border-left: 3px solid rgba(255,255,255,0.3); }
+
+  .main-wrap { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+  .section-title { font-size: 18px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+  .section-sub { font-size: 13px; color: var(--ink3); margin-bottom: 18px; line-height: 1.5; }
+  .section-gap { margin-bottom: 40px; }
+
+  /* OVERVIEW STATS */
+  .stats-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 32px; }
+  .stat-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 16px; text-align: center; transition: border-color 0.2s; }
+  .stat-card:hover { border-color: var(--primary); }
+  .stat-num { font-size: 24px; font-weight: 800; display: block; margin-bottom: 3px; }
+  .stat-label { font-size: 11px; color: var(--ink3); }
+  .num-pass { color: var(--success); }
+  .num-warn { color: var(--warning); }
+  .num-fail { color: var(--danger); }
+  .num-blue { color: var(--info); }
+  .num-purple { color: var(--primary); }
+
+  /* CHECKS LIST */
+  .checks-list { display: flex; flex-direction: column; gap: 12px; }
+  .check-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 18px 20px; transition: border-color 0.2s; }
+  .check-card.issue { border-left: 3px solid var(--danger); }
+  .check-card.warning { border-left: 3px solid var(--warning); }
+  .check-card.pass { border-left: 3px solid var(--success); }
+  .check-card:hover { border-color: var(--primary); }
+  .check-header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .check-icon { font-size: 18px; }
+  .check-title { font-size: 15px; font-weight: 700; color: var(--ink); flex: 1; }
+  .check-badge { font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
+  .badge-fail { background: rgba(239,68,68,0.1); color: var(--danger); }
+  .badge-warn { background: rgba(245,158,11,0.1); color: var(--warning); }
+  .badge-pass { background: rgba(34,197,94,0.1); color: var(--success); }
+  .check-body { font-size: 13px; color: var(--ink3); line-height: 1.6; margin-bottom: 10px; }
+  .check-highlight { background: rgba(239,68,68,0.05); border: 1px solid rgba(239,68,68,0.15); border-radius: var(--radius); padding: 10px 14px; font-size: 13px; color: var(--ink); margin-bottom: 10px; font-style: italic; }
+  .check-fix { display: flex; align-items: flex-start; gap: 8px; background: var(--primary-light); border-radius: var(--radius); padding: 10px 14px; font-size: 13px; color: var(--primary-dark); }
+
+  /* URL TABLE */
+  .url-table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .url-table th { background: #1E1B4B; color: #A5B4FC; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; padding: 10px 14px; text-align: left; }
+  .url-table td { font-size: 12px; padding: 10px 14px; border-bottom: 1px solid #F0F0FF; vertical-align: middle; }
+  .url-table tr:last-child td { border-bottom: none; }
+  .url-table tr:hover td { background: #F8F9FF; }
+  .url-cell { font-family: 'Courier New', monospace; color: var(--primary); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .status-200 { color: var(--success); font-weight: 600; }
+  .status-4xx { color: var(--danger); font-weight: 600; }
+  .status-blocked { color: var(--warning); font-weight: 600; }
+</style>
+</head>
+<body>
+<nav class="topnav">
+  <a class="nav-logo" href="index.html">🗺️ Sitemap CSV</a>
+  <span class="nav-sep">/</span>
+  <span class="nav-page">Deep XML Validator</span>
+  <a class="nav-back" href="index.html">Back to Gallery</a>
+</nav>
+
+<div class="page-hero">
+  <div class="hero-kicker">Screen 14</div>
+  <h1 class="hero-title">Deep XML Sitemap Validation</h1>
+  <p class="hero-sub">Beyond syntax checking: semantic validation of your sitemap. We test every URL, check GSC data, analyze changefreq accuracy, and audit image/video sitemap extensions.</p>
+  <div class="hero-note">Your sitemap says 12 URLs have changefreq=daily but 8 of them have not changed in 6 months. This trains Google to ignore your changefreq signals entirely.</div>
+</div>
+
+<div class="main-wrap">
+
+  <div class="stats-grid">
+    <div class="stat-card"><span class="stat-num num-purple">2,847</span><span class="stat-label">Total URLs</span></div>
+    <div class="stat-card"><span class="stat-num num-pass">2,791</span><span class="stat-label">Returning 200</span></div>
+    <div class="stat-card"><span class="stat-num num-fail">23</span><span class="stat-label">Returning 4xx</span></div>
+    <div class="stat-card"><span class="stat-num num-warn">7</span><span class="stat-label">Blocked by robots</span></div>
+    <div class="stat-card"><span class="stat-num num-blue">14</span><span class="stat-label">Noindex in Sitemap</span></div>
+  </div>
+
+  <div class="section-gap">
+    <div class="section-title">Deep Validation Checks</div>
+    <div class="section-sub">13 semantic checks beyond basic XML syntax validation.</div>
+    <div class="checks-list">
+
+      <div class="check-card issue">
+        <div class="check-header"><span class="check-icon">🔴</span><span class="check-title">URLs returning 4xx errors found in sitemap</span><span class="check-badge badge-fail">23 URLs</span></div>
+        <div class="check-body">23 URLs in your sitemap return 404 or 410 errors. Google wastes crawl budget requesting these non-existent pages and may reduce crawl frequency for your whole site.</div>
+        <div class="check-highlight">"Having dead URLs in your sitemap is like inviting guests to a house that no longer exists."</div>
+        <div class="check-fix">✓ Fix: Remove all 4xx URLs from your sitemap. If the content was moved, add a 301 redirect to the new URL instead.</div>
+      </div>
+
+      <div class="check-card warning">
+        <div class="check-header"><span class="check-icon">🟡</span><span class="check-title">changefreq values do not match actual change frequency</span><span class="check-badge badge-warn">8 URLs</span></div>
+        <div class="check-body">8 URLs are marked changefreq=daily but our lastmod analysis shows they have not been updated in 6+ months. Google learns to distrust your changefreq signals when they are inaccurate.</div>
+        <div class="check-highlight">Your sitemap says 12 URLs have changefreq=daily but 8 have not changed in 6 months. This trains Google to ignore your changefreq signals.</div>
+        <div class="check-fix">✓ Fix: Set changefreq to match actual update patterns. Blog posts updated monthly: monthly. Static pages: yearly or never.</div>
+      </div>
+
+      <div class="check-card issue">
+        <div class="check-header"><span class="check-icon">🔴</span><span class="check-title">Noindex pages included in sitemap</span><span class="check-badge badge-fail">14 URLs</span></div>
+        <div class="check-body">14 pages in your sitemap have a noindex meta tag or X-Robots-Tag header. Including noindex pages in the sitemap sends contradictory signals to Google.</div>
+        <div class="check-fix">✓ Fix: Remove noindex pages from your sitemap. The sitemap should only contain pages you actively want indexed.</div>
+      </div>
+
+      <div class="check-card warning">
+        <div class="check-header"><span class="check-icon">🟡</span><span class="check-title">priority values distribution is flat (all 0.5)</span><span class="check-badge badge-warn">Info</span></div>
+        <div class="check-body">All 2,847 URLs have priority=0.5. This is the default and provides no signal to Google about which pages matter most. Consider setting higher priority for your most important pages.</div>
+        <div class="check-fix">✓ Fix: Set priority based on page importance. Homepage: 1.0. Category pages: 0.8. Individual posts/products: 0.6. Archive pages: 0.4.</div>
+      </div>
+
+      <div class="check-card pass">
+        <div class="check-header"><span class="check-icon">🟢</span><span class="check-title">lastmod format is valid ISO 8601</span><span class="check-badge badge-pass">Pass</span></div>
+        <div class="check-body">All lastmod dates use the correct W3C datetime format (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS+HH:MM). This allows Google to correctly parse your update dates.</div>
+      </div>
+
+      <div class="check-card pass">
+        <div class="check-header"><span class="check-icon">🟢</span><span class="check-title">Sitemap size is within limits (under 50MB)</span><span class="check-badge badge-pass">Pass</span></div>
+        <div class="check-body">Your sitemap is 2.1MB, well within Google's 50MB limit. URL count (2,847) is also well within the 50,000 URL limit per sitemap file.</div>
+      </div>
+
+      <div class="check-card warning">
+        <div class="check-header"><span class="check-icon">🟡</span><span class="check-title">Image sitemap present but missing alt text</span><span class="check-badge badge-warn">82 Images</span></div>
+        <div class="check-body">Your sitemap includes image tags but 82 image entries are missing the caption and title fields. These fields help Google Image Search rank your images.</div>
+        <div class="check-fix">✓ Fix: Add image:caption and image:title to each image entry in your sitemap. These can be pulled from your CMS image metadata.</div>
+      </div>
+
+      <div class="check-card issue">
+        <div class="check-header"><span class="check-icon">🔴</span><span class="check-title">hreflang present in sitemap but missing reciprocal links</span><span class="check-badge badge-fail">14 Pairs</span></div>
+        <div class="check-body">14 hreflang pairs in your sitemap are missing the required reciprocal link. For hreflang to work, each language version must reference all other versions including itself.</div>
+        <div class="check-fix">✓ Fix: Ensure every hreflang alternate references all other alternates including itself. Use our hreflang validator to see exactly which pairs are broken.</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 4xx SAMPLE -->
+  <div class="section-gap">
+    <div class="section-title">404 URLs in Sitemap (Showing 5 of 23)</div>
+    <table class="url-table">
+      <thead><tr><th>URL</th><th>HTTP Status</th><th>Last Crawled by Google</th><th>Fix</th></tr></thead>
+      <tbody>
+        <tr><td><span class="url-cell">/blog/old-post-from-2021/</span></td><td><span class="status-4xx">404</span></td><td>May 19, 2026</td><td style="font-size:12px;color:var(--primary);">Remove from sitemap</td></tr>
+        <tr><td><span class="url-cell">/products/discontinued-item/</span></td><td><span class="status-4xx">410</span></td><td>May 17, 2026</td><td style="font-size:12px;color:var(--primary);">Remove from sitemap</td></tr>
+        <tr><td><span class="url-cell">/category/archived-category/</span></td><td><span class="status-4xx">404</span></td><td>May 15, 2026</td><td style="font-size:12px;color:var(--primary);">Redirect or remove</td></tr>
+        <tr><td><span class="url-cell">/resources/deleted-whitepaper/</span></td><td><span class="status-4xx">404</span></td><td>May 13, 2026</td><td style="font-size:12px;color:var(--primary);">Remove from sitemap</td></tr>
+        <tr><td><span class="url-cell">/events/past-webinar-2022/</span></td><td><span class="status-4xx">404</span></td><td>May 11, 2026</td><td style="font-size:12px;color:var(--primary);">Remove from sitemap</td></tr>
+      </tbody>
+    </table>
+    <div style="margin-top:10px;text-align:right;"><a href="#" style="font-size:13px;color:var(--primary);font-weight:500;">Export all 23 as CSV</a></div>
+  </div>
+
+</div>
+</body>
+</html>

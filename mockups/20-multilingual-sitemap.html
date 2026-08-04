@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multilingual Sitemap and hreflang, Site Map to CSV Converter</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --bg: #F8F9FF; --surface: #FFFFFF; --surface2: #EEF2FF; --primary: #6366F1; --primary-dark: #4F46E5; --primary-light: #E0E7FF; --accent: #8B5CF6; --success: #22C55E; --warning: #F59E0B; --danger: #EF4444; --ink: #1E1B4B; --ink2: #374151; --ink3: #6B7280; --border: #C7D2FE; --radius: 8px; }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .topnav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 32px; display: flex; align-items: center; gap: 16px; height: 52px; }
+  .nav-logo { font-weight: 800; font-size: 15px; color: var(--primary); text-decoration: none; }
+  .nav-sep { color: var(--ink3); }
+  .nav-page { font-size: 13px; color: var(--ink3); }
+  .nav-back { margin-left: auto; font-size: 12px; color: var(--primary); text-decoration: none; font-weight: 600; padding: 5px 12px; border: 1px solid var(--border); border-radius: var(--radius); transition: background 0.2s; }
+  .nav-back:hover { background: var(--primary-light); }
+  .page-hero { background: linear-gradient(135deg, #1E1B4B 0%, #6366F1 100%); padding: 48px 40px 40px; color: #fff; }
+  .hero-kicker { font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #A5B4FC; margin-bottom: 8px; }
+  .hero-title { font-size: 30px; font-weight: 800; margin-bottom: 8px; }
+  .hero-sub { font-size: 14px; color: rgba(255,255,255,0.8); max-width: 560px; line-height: 1.6; }
+  .hero-warn { display: inline-flex; align-items: center; gap: 10px; background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.3); border-radius: var(--radius); padding: 10px 16px; margin-top: 16px; font-size: 13px; color: #FCD34D; }
+  .main-wrap { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+  .section-title { font-size: 18px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+  .section-sub { font-size: 13px; color: var(--ink3); margin-bottom: 18px; }
+  .section-gap { margin-bottom: 40px; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .lang-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 28px; }
+  .lang-stat { background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 14px; text-align: center; }
+  .lang-stat-num { font-size: 22px; font-weight: 800; display: block; margin-bottom: 3px; }
+  .lang-stat-label { font-size: 11px; color: var(--ink3); }
+  .issues-list { display: flex; flex-direction: column; gap: 12px; }
+  .issue-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 18px 20px; transition: border-color 0.2s; }
+  .issue-card.err { border-left: 3px solid var(--danger); }
+  .issue-card.warn { border-left: 3px solid var(--warning); }
+  .issue-card:hover { border-color: var(--primary); }
+  .issue-badge { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px; margin-bottom: 6px; display: inline-block; }
+  .badge-err { background: rgba(239,68,68,0.1); color: var(--danger); }
+  .badge-warn { background: rgba(245,158,11,0.1); color: var(--warning); }
+  .issue-title { font-size: 14px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+  .issue-desc { font-size: 13px; color: var(--ink3); line-height: 1.5; margin-bottom: 8px; }
+  .issue-fix { font-size: 12px; color: var(--primary-dark); background: var(--primary-light); border-radius: var(--radius); padding: 8px 12px; }
+  .code-preview { background: #1E1B4B; border-radius: 10px; padding: 18px; font-family: 'Courier New', monospace; font-size: 11px; color: #A5B4FC; line-height: 1.8; overflow-x: auto; }
+  .code-g { color: #86EFAC; }
+  .code-y { color: #FCD34D; }
+  .code-c { color: #64748B; }
+  .hreflang-map { background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 22px; }
+  .map-title { font-size: 15px; font-weight: 700; color: var(--ink); margin-bottom: 16px; }
+  .hreflang-nodes { display: flex; justify-content: center; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .hreflang-node { background: var(--primary-light); border: 2px solid var(--primary); border-radius: 10px; padding: 12px 18px; text-align: center; }
+  .hreflang-node.ok { border-color: var(--success); background: rgba(34,197,94,0.08); }
+  .hreflang-node.err { border-color: var(--danger); background: rgba(239,68,68,0.06); }
+  .node-lang { font-size: 16px; font-weight: 800; color: var(--primary); }
+  .node-lang.ok { color: var(--success); }
+  .node-lang.err { color: var(--danger); }
+  .node-label { font-size: 11px; color: var(--ink3); }
+  .arrow { font-size: 20px; color: var(--ink3); }
+  .arrow.broken { color: var(--danger); }
+  .map-legend { display: flex; gap: 20px; margin-top: 14px; font-size: 12px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .leg-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .gen-form { background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 22px; }
+  .form-group { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+  .form-label { font-size: 11px; font-weight: 600; color: var(--ink2); text-transform: uppercase; }
+  .form-input { padding: 9px 12px; border: 1.5px solid var(--border); border-radius: var(--radius); font-size: 13px; font-family: 'Inter', sans-serif; color: var(--ink); outline: none; }
+  .form-input:focus { border-color: var(--primary); outline: none; }
+  .lang-checkboxes { display: flex; gap: 10px; flex-wrap: wrap; }
+  .lang-check { display: flex; align-items: center; gap: 6px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 12px; font-size: 12px; cursor: pointer; }
+  .btn-gen { width: 100%; padding: 11px; background: var(--primary); color: #fff; border: none; border-radius: var(--radius); font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 12px; }
+</style>
+</head>
+<body>
+<nav class="topnav">
+  <a class="nav-logo" href="index.html">🗺️ Sitemap CSV</a>
+  <span class="nav-sep">/</span>
+  <span class="nav-page">Multilingual Sitemap</span>
+  <a class="nav-back" href="index.html">Back to Gallery</a>
+</nav>
+<div class="page-hero">
+  <div class="hero-kicker">Screen 20</div>
+  <h1 class="hero-title">Multilingual and hreflang Sitemap Support</h1>
+  <p class="hero-sub">Generate and validate hreflang sitemaps for multi-language or multi-country sites. Fix reciprocal link errors, missing x-default, and incorrect language codes.</p>
+  <div class="hero-warn">⚠️ Your en-NG and en-GB pages do not reference each other. Google will not know they are related language variants.</div>
+</div>
+<div class="main-wrap">
+
+  <div class="lang-stats">
+    <div class="lang-stat"><span class="lang-stat-num" style="color:var(--primary);">4</span><span class="lang-stat-label">Languages Detected</span></div>
+    <div class="lang-stat"><span class="lang-stat-num" style="color:var(--danger);">28</span><span class="lang-stat-label">Missing Reciprocal Links</span></div>
+    <div class="lang-stat"><span class="lang-stat-num" style="color:var(--warning);">0</span><span class="lang-stat-label">x-default Tags Present</span></div>
+    <div class="lang-stat"><span class="lang-stat-num" style="color:var(--success);">2</span><span class="lang-stat-label">Correct Language Codes</span></div>
+  </div>
+
+  <div class="section-gap">
+    <div class="two-col">
+      <div>
+        <div class="section-title">hreflang Issues Found</div>
+        <div class="section-sub" style="margin-bottom:14px;">Errors in your current hreflang implementation.</div>
+        <div class="issues-list">
+          <div class="issue-card err">
+            <span class="issue-badge badge-err">Critical</span>
+            <div class="issue-title">Missing reciprocal hreflang links</div>
+            <div class="issue-desc">Your en-NG pages link to en-GB pages but en-GB pages do not link back to en-NG. hreflang requires all alternates to reference each other. 28 pairs affected.</div>
+            <div class="issue-fix">✓ Fix: Every language version of a page must reference all other language versions, including itself, via hreflang tags.</div>
+          </div>
+          <div class="issue-card err">
+            <span class="issue-badge badge-err">Critical</span>
+            <div class="issue-title">No x-default tag on any page</div>
+            <div class="issue-desc">x-default specifies which page to show when no hreflang matches the user's language. Without it, Google chooses randomly.</div>
+            <div class="issue-fix">✓ Fix: Add hreflang="x-default" to your English page (or a language selector page) to handle unmatched languages.</div>
+          </div>
+          <div class="issue-card warn">
+            <span class="issue-badge badge-warn">Warning</span>
+            <div class="issue-title">Incorrect language code: "en-nigeria" should be "en-NG"</div>
+            <div class="issue-desc">Google requires ISO 3166-1 Alpha-2 country codes. "en-nigeria" is not a valid code and will be ignored by Google.</div>
+            <div class="issue-fix">✓ Fix: Change hreflang="en-nigeria" to hreflang="en-NG" throughout your site.</div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">Generate hreflang Sitemap</div>
+        <div class="gen-form">
+          <div class="form-group"><label class="form-label">Base Domain</label><input class="form-input" type="url" value="https://example.com" /></div>
+          <div class="form-group"><label class="form-label">Include Languages</label>
+            <div class="lang-checkboxes">
+              <label class="lang-check"><input type="checkbox" checked /> en-NG</label>
+              <label class="lang-check"><input type="checkbox" checked /> en-GB</label>
+              <label class="lang-check"><input type="checkbox" /> fr-FR</label>
+              <label class="lang-check"><input type="checkbox" /> yo (Yoruba)</label>
+            </div>
+          </div>
+          <div class="form-group"><label class="form-label">Upload URL CSV (optional)</label><input class="form-input" type="file" accept=".csv" /></div>
+          <button class="btn-gen">Generate hreflang Sitemap</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-gap">
+    <div class="section-title">hreflang Relationship Map</div>
+    <div class="section-sub">Visual representation of how your language versions reference each other. Red arrows indicate broken reciprocal links.</div>
+    <div class="hreflang-map">
+      <div class="map-title">Page: /blog/seo-guide/ and its language variants</div>
+      <div class="hreflang-nodes">
+        <div class="hreflang-node ok"><div class="node-lang ok">en-NG</div><div class="node-label">example.com/blog/seo-guide/</div></div>
+        <div class="arrow broken" title="No reciprocal link from en-GB back to en-NG">⟶ ✕</div>
+        <div class="hreflang-node err"><div class="node-lang err">en-GB</div><div class="node-label">example.co.uk/blog/seo-guide/</div></div>
+      </div>
+      <div style="text-align:center;font-size:12px;color:var(--danger);margin-top:10px;">en-GB page is missing hreflang pointing back to en-NG. This breaks the reciprocal link requirement.</div>
+      <div class="map-legend">
+        <div class="legend-item"><div class="leg-dot" style="background:var(--success);"></div>Correct bidirectional link</div>
+        <div class="legend-item"><div class="leg-dot" style="background:var(--danger);"></div>Missing reciprocal link</div>
+        <div class="legend-item"><div class="leg-dot" style="background:var(--warning);"></div>Incorrect language code</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-gap">
+    <div class="section-title">Generated hreflang XML Preview</div>
+    <div class="code-preview">
+<span class="code-c">&lt;!-- Correct implementation: both pages reference each other --&gt;</span>
+
+<span class="code-c">&lt;!-- On en-NG page (example.com/blog/seo-guide/) --&gt;</span>
+&lt;<span class="code-g">link</span> rel=<span class="code-y">"alternate"</span> hreflang=<span class="code-y">"en-NG"</span>
+  href=<span class="code-y">"https://example.com/blog/seo-guide/"</span> /&gt;
+&lt;<span class="code-g">link</span> rel=<span class="code-y">"alternate"</span> hreflang=<span class="code-y">"en-GB"</span>
+  href=<span class="code-y">"https://example.co.uk/blog/seo-guide/"</span> /&gt;
+&lt;<span class="code-g">link</span> rel=<span class="code-y">"alternate"</span> hreflang=<span class="code-y">"x-default"</span>
+  href=<span class="code-y">"https://example.com/blog/seo-guide/"</span> /&gt;
+
+<span class="code-c">&lt;!-- On en-GB page (example.co.uk/blog/seo-guide/) --&gt;</span>
+&lt;<span class="code-g">link</span> rel=<span class="code-y">"alternate"</span> hreflang=<span class="code-y">"en-NG"</span>
+  href=<span class="code-y">"https://example.com/blog/seo-guide/"</span> /&gt;
+&lt;<span class="code-g">link</span> rel=<span class="code-y">"alternate"</span> hreflang=<span class="code-y">"en-GB"</span>
+  href=<span class="code-y">"https://example.co.uk/blog/seo-guide/"</span> /&gt;
+&lt;<span class="code-g">link</span> rel=<span class="code-y">"alternate"</span> hreflang=<span class="code-y">"x-default"</span>
+  href=<span class="code-y">"https://example.com/blog/seo-guide/"</span> /&gt;
+    </div>
+    <div style="display:flex;gap:10px;margin-top:14px;">
+      <button style="padding:11px 20px;background:var(--primary);color:#fff;border:none;border-radius:var(--radius);font-size:14px;font-weight:600;cursor:pointer;">Download hreflang Sitemap</button>
+      <button style="padding:11px 20px;background:transparent;color:var(--primary);border:1.5px solid var(--primary);border-radius:var(--radius);font-size:14px;font-weight:600;cursor:pointer;">Export Fix Report</button>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

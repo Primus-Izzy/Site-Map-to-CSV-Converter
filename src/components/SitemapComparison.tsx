@@ -1,0 +1,192 @@
+'use client';
+
+import * as React from 'react';
+import { GitCompare, Upload, Download } from 'lucide-react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { parseSitemap } from '@/lib/sitemapParser';
+import { compareSitemaps, generateComparisonReport } from '@/lib/sitemapComparer';
+import type { SitemapEntry } from '@/types/sitemap';
+
+export function SitemapComparison() {
+  const [oldSitemap, setOldSitemap] = React.useState<SitemapEntry[]>([]);
+  const [newSitemap, setNewSitemap] = React.useState<SitemapEntry[]>([]);
+  const [oldFileName, setOldFileName] = React.useState<string>('');
+  const [newFileName, setNewFileName] = React.useState<string>('');
+  const [comparisonResult, setComparisonResult] = React.useState<any>(null);
+
+  const oldFileRef = React.useRef<HTMLInputElement>(null);
+  const newFileRef = React.useRef<HTMLInputElement>(null);
+
+  const handleFileUpload = (
+    file: File,
+    setEntries: (entries: SitemapEntry[]) => void,
+    setName: (name: string) => void
+  ) => {
+    setName(file.name);
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const content = e.target?.result as string;
+      const result = parseSitemap(content);
+      setEntries(result.entries);
+    };
+    reader.readAsText(file);
+  };
+
+  const handleCompare = () => {
+    const result = compareSitemaps(oldSitemap, newSitemap);
+    setComparisonResult(result);
+  };
+
+  const handleDownloadReport = () => {
+    if (!comparisonResult) return;
+
+    const report = generateComparisonReport(comparisonResult);
+    const blob = new Blob([report], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'sitemap_comparison_report.md';
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <GitCompare className="w-5 h-5" />
+          Sitemap Comparison
+        </CardTitle>
+        <CardDescription>
+          Compare two sitemaps to find differences
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <div className="grid md:grid-cols-2 gap-4">
+          {/* Old Sitemap */}
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Old Sitemap</label>
+            <div className="border-2 border-dashed rounded-lg p-4 text-center">
+              {oldSitemap.length > 0 ? (
+                <>
+                  <p className="text-sm font-medium">{oldFileName}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {oldSitemap.length} URLs
+                  </p>
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground">No file selected</p>
+              )}
+            </div>
+            <Button
+              onClick={() => oldFileRef.current?.click()}
+              variant="outline"
+              size="sm"
+              className="w-full"
+            >
+              <Upload className="w-4 h-4 mr-2" />
+              Upload Old Sitemap
+            </Button>
+            <input
+              ref={oldFileRef}
+              type="file"
+              accept=".xml"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) handleFileUpload(file, setOldSitemap, setOldFileName);
+              }}
+              className="hidden"
+            />
+          </div>
+
+          {/* New Sitemap */}
+          <div className="space-y-2">
+            <label className="text-sm font-medium">New Sitemap</label>
+            <div className="border-2 border-dashed rounded-lg p-4 text-center">
+              {newSitemap.length > 0 ? (
+                <>
+                  <p className="text-sm font-medium">{newFileName}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {newSitemap.length} URLs
+                  </p>
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground">No file selected</p>
+              )}
+            </div>
+            <Button
+              onClick={() => newFileRef.current?.click()}
+              variant="outline"
+              size="sm"
+              className="w-full"
+            >
+              <Upload className="w-4 h-4 mr-2" />
+              Upload New Sitemap
+            </Button>
+            <input
+              ref={newFileRef}
+              type="file"
+              accept=".xml"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) handleFileUpload(file, setNewSitemap, setNewFileName);
+              }}
+              className="hidden"
+            />
+          </div>
+        </div>
+
+        <Button
+          onClick={handleCompare}
+          disabled={oldSitemap.length === 0 || newSitemap.length === 0}
+          className="w-full"
+          size="lg"
+        >
+          Compare Sitemaps
+        </Button>
+
+        {comparisonResult && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="text-center p-4 bg-green-50 dark:bg-green-950 rounded-lg">
+                <div className="text-2xl font-bold text-green-700 dark:text-green-300">
+                  {comparisonResult.summary.added}
+                </div>
+                <div className="text-sm text-green-600 dark:text-green-400">Added</div>
+              </div>
+              <div className="text-center p-4 bg-red-50 dark:bg-red-950 rounded-lg">
+                <div className="text-2xl font-bold text-red-700 dark:text-red-300">
+                  {comparisonResult.summary.removed}
+                </div>
+                <div className="text-sm text-red-600 dark:text-red-400">Removed</div>
+              </div>
+              <div className="text-center p-4 bg-yellow-50 dark:bg-yellow-950 rounded-lg">
+                <div className="text-2xl font-bold text-yellow-700 dark:text-yellow-300">
+                  {comparisonResult.summary.modified}
+                </div>
+                <div className="text-sm text-yellow-600 dark:text-yellow-400">Modified</div>
+              </div>
+              <div className="text-center p-4 bg-blue-50 dark:bg-blue-950 rounded-lg">
+                <div className="text-2xl font-bold text-blue-700 dark:text-blue-300">
+                  {comparisonResult.summary.unchanged}
+                </div>
+                <div className="text-sm text-blue-600 dark:text-blue-400">Unchanged</div>
+              </div>
+            </div>
+
+            <Button
+              onClick={handleDownloadReport}
+              variant="outline"
+              className="w-full"
+            >
+              <Download className="w-4 h-4 mr-2" />
+              Download Comparison Report
+            </Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
