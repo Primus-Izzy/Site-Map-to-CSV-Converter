@@ -35,6 +35,60 @@ any public deployment. The Upstash free tier is sufficient.
 2. Copy the REST URL and REST token.
 3. Add both as environment variables on your host.
 
+## Hosting under a sub-path (example.com/tools)
+
+Set both variables **before building** — `NEXT_PUBLIC_BASE_PATH` is compiled into
+every asset URL, so it cannot be changed by restarting:
+
+```bash
+NEXT_PUBLIC_BASE_PATH=/tools NEXT_PUBLIC_SITE_URL=https://example.com/tools npm run build
+```
+
+This prefixes the routes and `/_next/static/*` asset URLs, and prefixes the
+client-side call to `/api/fetch-sitemap`. Next does not apply `basePath` to
+`fetch()` automatically, so that one is handled in `src/lib/sitemapParser.ts`.
+
+The app then serves `/tools`, `/tools/api/fetch-sitemap` and `/tools/api/health`.
+
+### Routing the parent domain to it
+
+The app must receive the `/tools` prefix intact — do **not** strip it in the proxy,
+because the app expects it. With nginx:
+
+```nginx
+location /tools/ {
+    proxy_pass http://127.0.0.1:3000;   # no trailing path: keeps the /tools prefix
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+`proxy_pass http://127.0.0.1:3000/;` (with a trailing slash) would strip `/tools`
+and break every asset. The `X-Forwarded-For` header matters — the rate limiter
+reads it, and it must be set by the proxy rather than passed through from the
+client.
+
+If the parent site is on Vercel, deploy this as its own project and add a rewrite
+on the parent that preserves the prefix:
+
+```json
+{ "rewrites": [{ "source": "/tools/:path*", "destination": "https://your-tools-app.vercel.app/tools/:path*" }] }
+```
+
+### robots.txt and sitemap.xml
+
+Crawlers only read `robots.txt` from the domain root, so `/tools/robots.txt` is
+ignored. Add these lines to the **parent site's** root `robots.txt` instead:
+
+```
+Disallow: /tools/api/
+Sitemap: https://example.com/tools/sitemap.xml
+```
+
+The sitemap at `/tools/sitemap.xml` is valid where it is — a sitemap may cover URLs
+at or below its own location.
+
 ## Vercel
 
 ```bash

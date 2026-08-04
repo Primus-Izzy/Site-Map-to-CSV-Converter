@@ -1,6 +1,12 @@
 import { XMLParser } from 'fast-xml-parser';
 import type { SitemapEntry, SitemapIndexEntry, ParseResult } from '@/types/sitemap';
 
+// Next applies basePath to routing and static assets, but NOT to fetch() calls in
+// client code. Behind a sub-path a bare '/api/...' would hit the domain root and
+// miss the app entirely, so the prefix is applied here.
+const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH || '').replace(/\/$/, '');
+export const API_FETCH_SITEMAP = `${BASE_PATH}/api/fetch-sitemap`;
+
 const MAX_SITEMAPS = parseInt(process.env.NEXT_PUBLIC_MAX_SITEMAPS || '50', 10);
 const MAX_ENTRIES = parseInt(process.env.NEXT_PUBLIC_MAX_ENTRIES || '250000', 10);
 const CONCURRENT_LIMIT = 5;
@@ -149,7 +155,7 @@ export async function fetchAndParseSitemap(url: string): Promise<ParseResult> {
   const errors: string[] = [];
 
   try {
-    const response = await fetch('/api/fetch-sitemap', {
+    const response = await fetch(API_FETCH_SITEMAP, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url }),

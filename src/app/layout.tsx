@@ -3,10 +3,11 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { Toaster } from '@/components/ui/toaster';
+import { SITE_URL } from '@/lib/siteConfig';
 
 const inter = Inter({ subsets: ['latin'], display: 'swap' });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+const siteUrl = SITE_URL;
 const title = 'Sitemap Tools Suite — Convert, Analyse, Compare & Merge XML Sitemaps';
 const description =
   'Free browser-based toolkit to convert XML sitemaps to CSV, JSON or Excel, build sitemaps from CSV, and compare or merge them. Files are processed in your browser.';

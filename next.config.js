@@ -16,10 +16,22 @@ const contentSecurityPolicy = [
   'upgrade-insecure-requests',
 ].join('; ')
 
+// Set NEXT_PUBLIC_BASE_PATH to serve the app under a sub-path, e.g. "/tools" for
+// contentika.com/tools. It must start with a slash and must not end with one.
+// Leave unset to serve from the domain root.
+const basePath = (process.env.NEXT_PUBLIC_BASE_PATH || '').replace(/\/$/, '')
+
+if (basePath && !basePath.startsWith('/')) {
+  throw new Error(`NEXT_PUBLIC_BASE_PATH must start with "/" (received "${basePath}")`)
+}
+
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   compress: true,
+  // Prefixes routes and every /_next/static asset URL. Without it the CSS and JS
+  // are requested from the domain root and 404 behind a sub-path.
+  basePath: basePath || undefined,
   // Emits a self-contained server bundle for the Docker image. Ignored by Vercel.
   output: process.env.BUILD_STANDALONE === 'true' ? 'standalone' : undefined,
   typescript: {
