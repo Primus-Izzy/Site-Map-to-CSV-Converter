@@ -50,27 +50,101 @@ client-side call to `/api/fetch-sitemap`. Next does not apply `basePath` to
 
 The app then serves `/tools`, `/tools/api/fetch-sitemap` and `/tools/api/health`.
 
-### Routing the parent domain to it
+### Alongside WordPress on a VPS (nginx)
 
-The app must receive the `/tools` prefix intact — do **not** strip it in the proxy,
-because the app expects it. With nginx:
+WordPress keeps serving the site; nginx hands `/tools` to a Node process. First
+make sure no WordPress page, post or category uses the `tools` slug, or the two
+will fight over the URL.
+
+**1. Build and install the app** somewhere outside the web root, e.g.
+`/var/www/sitemap-tools`:
+
+```bash
+npm ci && NEXT_PUBLIC_BASE_PATH=/tools NEXT_PUBLIC_SITE_URL=https://contentika.com/tools npm run build
+```
+
+**2. Run it as a service.** `/etc/systemd/system/sitemap-tools.service`:
+
+```ini
+[Unit]
+Description=Sitemap Tools Suite
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+WorkingDirectory=/var/www/sitemap-tools
+Environment=NODE_ENV=production
+Environment=PORT=3000
+Environment=NEXT_PUBLIC_BASE_PATH=/tools
+Environment=NEXT_PUBLIC_SITE_URL=https://contentika.com/tools
+ExecStart=/usr/bin/npm start
+Restart=always
+RestartSec=5
+# Next writes to .next/cache at runtime, so that path stays writable.
+ProtectSystem=full
+ReadWritePaths=/var/www/sitemap-tools/.next
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl enable --now sitemap-tools
+```
+
+**3. Add the nginx location blocks** inside the existing `server { }` for
+contentika.com, above the WordPress `location / `:
 
 ```nginx
-location /tools/ {
-    proxy_pass http://127.0.0.1:3000;   # no trailing path: keeps the /tools prefix
+location = /tools {
+    proxy_pass http://127.0.0.1:3000;
     proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+
+location ^~ /tools/ {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
 }
 ```
 
-`proxy_pass http://127.0.0.1:3000/;` (with a trailing slash) would strip `/tools`
-and break every asset. The `X-Forwarded-For` header matters — the rate limiter
-reads it, and it must be set by the proxy rather than passed through from the
-client.
+Four details that will cost you an afternoon if missed:
 
-If the parent site is on Vercel, deploy this as its own project and add a rewrite
-on the parent that preserves the prefix:
+- **No trailing slash on `proxy_pass`.** `http://127.0.0.1:3000;` passes the URI
+  through unchanged, which is what the app expects. Writing
+  `http://127.0.0.1:3000/;` strips `/tools` and every asset 404s.
+- **Both blocks are needed.** The app serves its home page at `/tools` and
+  308-redirects `/tools/` to it, so a single `location /tools/` would miss the
+  bare `/tools`.
+- **`^~`** stops nginx preferring WordPress's regex `.php` location for these URLs.
+- **`X-Forwarded-For $remote_addr`, not `$proxy_add_x_forwarded_for`.** The latter
+  appends the client-supplied header, which lets anyone spoof their identity and
+  walk straight past the rate limiter.
+
+**4. Add to contentika.com's root `robots.txt`** (WordPress may generate this
+virtually; use a plugin's robots.txt editor or a real file):
+
+```
+Disallow: /tools/api/
+Sitemap: https://contentika.com/tools/sitemap.xml
+```
+
+**5. Rate limiting needs no extra service here.** The in-memory limiter is correct
+for a single long-running Node process — Upstash only matters on autoscaling
+platforms where each instance would keep its own counter.
+
+### On Vercel or Netlify instead
+
+Deploy this as its own project and add a rewrite on the parent that preserves the
+prefix:
 
 ```json
 { "rewrites": [{ "source": "/tools/:path*", "destination": "https://your-tools-app.vercel.app/tools/:path*" }] }
