@@ -60,11 +60,11 @@ export function FileUpload({ onFileSelect, disabled }: FileUploadProps) {
       return;
     }
 
-    if (!file.name.endsWith('.xml')) {
+    if (!/\.(xml|txt)$/i.test(file.name)) {
       toast({
         variant: 'destructive',
-        title: 'Invalid file type',
-        description: 'Please upload an XML file',
+        title: 'Unsupported file',
+        description: 'Choose a .xml sitemap or a .txt URL list.',
       });
       return;
     }
@@ -93,10 +93,19 @@ export function FileUpload({ onFileSelect, disabled }: FileUploadProps) {
     }
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (disabled) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      fileInputRef.current?.click();
+    }
+  };
+
   return (
     <Card
       className={cn(
         'border-2 border-dashed transition-colors cursor-pointer',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         isDragging && 'border-primary bg-primary/5',
         disabled && 'opacity-50 cursor-not-allowed'
       )}
@@ -104,6 +113,11 @@ export function FileUpload({ onFileSelect, disabled }: FileUploadProps) {
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       onClick={handleClick}
+      onKeyDown={handleKeyDown}
+      role="button"
+      tabIndex={disabled ? -1 : 0}
+      aria-disabled={disabled}
+      aria-label="Upload a sitemap file. Press Enter to browse, or drop a file here."
     >
       <div className="p-8 flex flex-col items-center justify-center text-center space-y-4">
         {selectedFile ? (
@@ -132,9 +146,11 @@ export function FileUpload({ onFileSelect, disabled }: FileUploadProps) {
         <input
           ref={fileInputRef}
           type="file"
-          accept=".xml"
+          accept=".xml,.txt,application/xml,text/xml,text/plain"
           onChange={handleFileInput}
-          className="hidden"
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
           disabled={disabled}
         />
       </div>

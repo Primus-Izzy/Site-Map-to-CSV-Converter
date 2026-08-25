@@ -8,19 +8,43 @@ fetch a sitemap when you paste a URL, because a browser cannot fetch cross-origi
 
 ## Features
 
-**Converter** — upload a `sitemap.xml` or paste a URL. Sitemap index files are
+**Converter.** Upload a `sitemap.xml` or paste a URL. Sitemap index files are
 followed automatically (up to `NEXT_PUBLIC_MAX_SITEMAPS`, default 50). Exports to
 CSV, JSON, Excel and XML.
 
-**Analytics** — URL and domain counts, HTTPS share, priority and change-frequency
+**Analytics.** URL and domain counts, HTTPS share, priority and change-frequency
 distribution, field coverage, and the update timeline.
 
-**CSV to XML** — turn a CSV with a `URL` column into a valid sitemap. Only `http`
+**CSV to XML.** Turn a CSV with a `URL` column into a valid sitemap. Only `http`
 and `https` URLs are accepted.
 
-**Compare** — diff two sitemaps: added, removed, and changed URLs.
+**Compare.** Diff two sitemaps: added, removed, and changed URLs.
 
-**Merge** — combine several sitemaps, with duplicate handling.
+**Merge.** Combine several sitemaps, with duplicate handling.
+
+**Validate.** Checks the file against the sitemaps.org protocol and Google's
+limits: relative URLs, unescaped spaces, URLs over 2,048 characters, malformed
+lastmod values, duplicates, fragments, mixed hostnames and the 50,000 URL cap.
+Every finding names the rule and how many URLs it affects. Checks that would need
+a live crawl are deliberately absent rather than guessed at.
+
+**AI readiness.** Structural signals relevant to generative and answer engines:
+question-shaped slugs, descriptive slugs, freshness from lastmod, path depth,
+hreflang coverage and image coverage. A sitemap holds URLs and metadata rather
+than page content, so these describe the shape of the URL set. They cannot tell
+you whether a page will be cited, and the interface says so.
+
+**Extended schemas.** Image, video, news and hreflang entries are parsed,
+displayed, exported to CSV as extra columns, and preserved when regenerating XML.
+Extra columns appear only when the sitemap actually uses that schema, so a plain
+sitemap keeps its original five columns.
+
+## Accessibility
+
+The dropzone is reachable and operable by keyboard. Tabs follow the WAI-ARIA tabs
+pattern with arrow key navigation, Home and End. Parse results are announced to
+screen readers. There is a skip link, and a light, dark and system theme control
+that follows the operating system setting when set to system.
 
 ## Requirements
 
@@ -62,12 +86,13 @@ that matter most in production:
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Canonical URL for metadata, `robots.txt` and `sitemap.xml` |
+| `NEXT_PUBLIC_BASE_PATH` | unset | Serve under a sub-path such as `/tools`. Build-time value |
 | `FETCH_TIMEOUT` | `15000` | Outbound fetch timeout, ms |
 | `MAX_SITEMAP_BYTES` | `26214400` | Largest remote sitemap accepted |
 | `RATE_LIMIT_MAX_REQUESTS` | `20` | Fetch requests per IP per window |
 | `RATE_LIMIT_WINDOW_SECONDS` | `60` | Rate limit window |
-| `UPSTASH_REDIS_REST_URL` | unset | Shared rate-limit store — see below |
-| `UPSTASH_REDIS_REST_TOKEN` | unset | Shared rate-limit store — see below |
+| `UPSTASH_REDIS_REST_URL` | unset | Shared rate-limit store, see below |
+| `UPSTASH_REDIS_REST_TOKEN` | unset | Shared rate-limit store, see below |
 
 ### Rate limiting on serverless
 
@@ -88,6 +113,8 @@ src/
   components/            React components, shadcn-style primitives in ui/
   lib/
     ssrf.ts              Address validation and the safe DNS lookup agent
+    sitemapValidator.ts  Protocol and limit checks
+    answerEngineSignals.ts  Structural GEO/AEO signals
     rateLimit.ts         Upstash-backed limiter with in-memory fallback
     sitemapParser.ts     XML parsing and sitemap index traversal
     sitemapGenerator.ts  CSV to XML
@@ -110,4 +137,4 @@ See [DEPLOYMENT.md](DEPLOYMENT.md). Vercel and Docker are both covered.
 
 ## Licence
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://example.com/how-to-bake-sourdough</loc>
+    <lastmod>2026-06-01</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://example.com/fr/pain-au-levain"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://example.com/de/sauerteigbrot"/>
+    <image:image>
+      <image:loc>https://example.com/img/loaf.jpg</image:loc>
+      <image:title>A finished sourdough loaf</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://example.com/img/starter.jpg</image:loc>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://example.com/what-is-hydration</loc>
+    <lastmod>2021-02-14</lastmod>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>http://example.com/article/48213</loc>
+    <lastmod>not a date</lastmod>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://example.com/deep/a/b/c/d/page#section</loc>
+    <priority>0.9</priority>
+  </url>
+</urlset>

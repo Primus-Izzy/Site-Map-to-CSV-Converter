@@ -1,6 +1,6 @@
 {
   "name": "sitemap-to-csv-converter",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Browser-based toolkit to convert, analyse, compare and merge XML sitemaps",
   "private": true,
   "scripts": {

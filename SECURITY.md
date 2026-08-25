@@ -7,7 +7,7 @@ reproduction steps and the affected version.
 
 ## Trust boundaries
 
-Uploaded files never leave the browser — parsing, conversion, comparison and merging
+Uploaded files never leave the browser, parsing, conversion, comparison and merging
 all happen client-side. The one server-side operation is fetching a sitemap when a
 user pastes a URL, which exists because browsers cannot make cross-origin requests.
 
@@ -18,7 +18,7 @@ about containing that.
 ## SSRF protection
 
 An endpoint that fetches a user-supplied URL can be used to reach services that are
-not reachable from the internet — cloud metadata endpoints, internal admin panels,
+not reachable from the internet, cloud metadata endpoints, internal admin panels,
 databases bound to a private interface. The defences are layered because no single
 one is sufficient.
 
@@ -35,7 +35,7 @@ RFC1918 private, link-local (which covers the AWS and Azure metadata endpoint at
 `169.254.169.254`), CGNAT, multicast, and the reserved blocks.
 
 **DNS results are validated, not just hostnames.** A public hostname can resolve to
-a private address — `169.254.169.254.nip.io` and `metadata.google.internal` both do.
+a private address, `169.254.169.254.nip.io` and `metadata.google.internal` both do.
 Validation therefore happens on the resolved IP.
 
 **Rebinding is closed at connect time.** Resolving a hostname, validating the result,
@@ -56,7 +56,7 @@ Coverage for all of the above lives in `src/lib/__tests__/ssrf.test.ts`.
 ### Residual risk
 
 Validation is at the IP layer. A genuinely public host that an operator considers
-sensitive — a third-party service reachable from the internet — is not blocked, and
+sensitive, a third-party service reachable from the internet, is not blocked, and
 cannot be distinguished from any other public host. Deployments with stricter needs
 should add an allowlist.
 
@@ -81,7 +81,7 @@ caller-controlled and the limit can be evaded by rotating it.
 
 - Request bodies must be JSON; URLs longer than 2048 characters are rejected.
 - Response size is capped as the body streams in (default 25MB). A `Content-Length`
-  header is checked first but not trusted — it can be absent or understated.
+  header is checked first but not trusted, it can be absent or understated.
 - Outbound requests time out (default 15s).
 - Sitemap index traversal is capped (default 50 child sitemaps), and total parsed
   URLs are capped (default 250,000). Without these an index listing thousands of
@@ -89,17 +89,17 @@ caller-controlled and the limit can be evaded by rotating it.
 
 ## Content handling
 
-**XXE** — `fast-xml-parser` does not resolve external entities, so `SYSTEM` entities
+**XXE**, `fast-xml-parser` does not resolve external entities, so `SYSTEM` entities
 pointing at local files are inert. There is a regression test for this.
 
-**CSV injection** — a cell beginning `=`, `+`, `-`, `@`, tab, carriage return or `|`
+**CSV injection**, a cell beginning `=`, `+`, `-`, `@`, tab, carriage return or `|`
 is prefixed with a single quote. Spreadsheets execute such cells as formulas on open,
 which can trigger DDE. Leading whitespace is accounted for.
 
-**Excel export** — every cell is HTML-escaped, not just the URL. The `.xls` export is
+**Excel export**, every cell is HTML-escaped, not just the URL. The `.xls` export is
 an HTML table and Excel honours markup found in it.
 
-**Generated XML** — values are escaped and control characters illegal in XML 1.0 are
+**Generated XML**, values are escaped and control characters illegal in XML 1.0 are
 stripped. CSV import rejects any scheme other than `http` and `https`, so
 `javascript:` and `data:` URLs cannot reach a generated sitemap.
 

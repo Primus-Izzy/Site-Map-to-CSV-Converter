@@ -11,10 +11,12 @@ interface StatisticsDashboardProps {
 }
 
 export function StatisticsDashboard({ entries }: StatisticsDashboardProps) {
-  if (entries.length === 0) return null;
+  // Analysis walks every entry, so it must not rerun on unrelated renders.
+  // The hooks run before the empty check to keep hook order stable.
+  const stats = React.useMemo(() => analyzeSitemap(entries), [entries]);
+  const topDomains = React.useMemo(() => getTopDomains(stats, 5), [stats]);
 
-  const stats = analyzeSitemap(entries);
-  const topDomains = getTopDomains(stats, 5);
+  if (entries.length === 0) return null;
 
   return (
     <div className="space-y-6">

@@ -38,7 +38,7 @@ describe('parseSitemap', () => {
   });
 
   it('extracts loc text when the element carries attributes', () => {
-    // With ignoreAttributes:false this arrives as { '#text': ..., '@_xml:lang': ... }
+    // With ignoreAttributes:false this arrives as an object with a '#text' key.
     const xml = `<urlset><url><loc xml:lang="en">https://example.com/attr</loc></url></urlset>`;
     const result = parseSitemap(xml);
     expect(result.entries[0].loc).toBe('https://example.com/attr');

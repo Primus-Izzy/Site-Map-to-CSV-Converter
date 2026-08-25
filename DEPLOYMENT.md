@@ -37,7 +37,7 @@ any public deployment. The Upstash free tier is sufficient.
 
 ## Hosting under a sub-path (example.com/tools)
 
-Set both variables **before building** — `NEXT_PUBLIC_BASE_PATH` is compiled into
+Set both variables **before building**, `NEXT_PUBLIC_BASE_PATH` is compiled into
 every asset URL, so it cannot be changed by restarting:
 
 ```bash
@@ -138,7 +138,7 @@ Sitemap: https://contentika.com/tools/sitemap.xml
 ```
 
 **5. Rate limiting needs no extra service here.** The in-memory limiter is correct
-for a single long-running Node process — Upstash only matters on autoscaling
+for a single long-running Node process, Upstash only matters on autoscaling
 platforms where each instance would keep its own counter.
 
 ### On Vercel or Netlify instead
@@ -160,7 +160,7 @@ Disallow: /tools/api/
 Sitemap: https://example.com/tools/sitemap.xml
 ```
 
-The sitemap at `/tools/sitemap.xml` is valid where it is — a sitemap may cover URLs
+The sitemap at `/tools/sitemap.xml` is valid where it is, a sitemap may cover URLs
 at or below its own location.
 
 ## Vercel
@@ -210,7 +210,7 @@ docker build --build-arg NEXT_PUBLIC_SITE_URL=https://your-domain.com -t sitemap
 ```
 
 Behind a reverse proxy, make sure the proxy sets `X-Forwarded-For` and does not
-pass through a client-supplied value — the rate limiter reads it.
+pass through a client-supplied value, the rate limiter reads it.
 
 ## Netlify
 
@@ -240,13 +240,13 @@ Confirm the security headers are present:
 curl -sI https://your-domain.com | grep -iE 'content-security-policy|strict-transport|x-frame-options'
 ```
 
-Confirm SSRF protection is live — this must return an error, not a metadata document:
+Confirm SSRF protection is live, this must return an error, not a metadata document:
 
 ```bash
 curl -s -X POST https://your-domain.com/api/fetch-sitemap -H 'Content-Type: application/json' -d '{"url":"http://169.254.169.254/latest/meta-data/"}'
 ```
 
-Confirm rate limiting responds — send more requests than the window allows and look
+Confirm rate limiting responds, send more requests than the window allows and look
 for HTTP 429 plus the `X-RateLimit-*` headers.
 
 ## Monitoring

@@ -131,7 +131,7 @@ async function fetchWithRevalidatedRedirects(
 
 /**
  * Reads the body while enforcing the byte cap as it arrives. A Content-Length
- * header alone is not trustworthy — it can be absent or understated.
+ * header alone is not trustworthy, it can be absent or understated.
  */
 async function readStreamWithLimit(stream: Readable, maxBytes: number): Promise<string> {
   const chunks: Buffer[] = [];

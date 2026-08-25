@@ -5,6 +5,62 @@ All notable changes to the Sitemap Tools Suite will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-08-04
+
+Holistic audit pass covering design, accessibility, performance and feature gaps.
+
+### Added
+
+- **Validation tab.** Rule-based checks against the sitemaps.org protocol and
+  Google's limits, in `src/lib/sitemapValidator.ts`. Each finding carries a
+  severity, an affected count, sample URLs and a plain explanation of the rule.
+- **AI readiness tab.** Structural GEO/AEO signals in
+  `src/lib/answerEngineSignals.ts`: question-shaped slugs, descriptive slugs,
+  freshness, path depth, hreflang and image coverage. The panel states in the
+  interface what it cannot know, because a sitemap holds no page content.
+- **Extended schema support.** `image:image`, `video:video`, `news:news` and
+  `xhtml:link` hreflang were previously parsed away and discarded. They are now
+  parsed, shown in the preview, exported as CSV columns and preserved when
+  regenerating XML, with namespaces declared only when used.
+- **Theme control.** Light, dark and system, with the system option following the
+  operating system live. A pre-paint script prevents a white flash on load.
+- **Skip link** and a screen-reader announcement of parse results.
+- `ROADMAP.md`, recording what is built, what is next and what is deferred for
+  want of OAuth, a job runner or authentication.
+- Sample sitemap at `examples/sample-image-sitemap.xml` exercising the new paths.
+- 29 further tests, 60 in total.
+
+### Fixed
+
+- **The dropzone could not be used by keyboard at all.** It was a `div` with an
+  `onClick`, and the real file input was `display:none`, so neither could receive
+  focus. It is now a labelled button with Enter and Space handling, and the input
+  is screen-reader reachable.
+- **Tabs had no ARIA semantics.** No `role="tablist"`, no `aria-selected`, no
+  arrow-key navigation. Rewritten to the WAI-ARIA tabs pattern with a roving
+  tabindex, arrow keys, Home and End, and panels tied to their tabs.
+- **Dark mode was dead code.** A full `.dark` palette existed in `globals.css`
+  but `darkMode` was never configured in Tailwind and nothing set the class, so
+  it could not render, while the `themeColor` metadata advertised it.
+- **`analyzeSitemap()` ran on every render** of the analytics dashboard, walking
+  every entry each time. Memoised, along with the comparison and preview work.
+- **`DataPreview` scanned the whole entry list 21 times per render** to decide
+  whether to show one column. Reduced to a single memoised pass.
+- **`DataPreview` never reset its page.** Loading a smaller sitemap while on a
+  high page number showed an empty table. The page is now reset and clamped.
+- Reduced-motion preference is respected by the spinner and transitions.
+- CSV downloads carry a UTF-8 BOM so Excel stops mangling non-ASCII characters.
+- The upload control claimed to accept only `.xml` while the copy offered more.
+
+### Changed
+
+- **Brand alignment.** The interface used stock shadcn blue. It now follows
+  `mockups/brand-guidelines.html`: indigo `#6366F1`, Inter for text and JetBrains
+  Mono for figures, with tabular numerals so counts line up in columns. Success
+  and warning tokens were added, and the dark palette was rebuilt to match.
+- Documentation and code comments were brought in line with the house style
+  guide: no em dashes, none of the twelve banned words.
+
 ## [1.2.0] - 2026-08-04
 
 Production-readiness pass. The 1.1.0 SSRF work turned out to be bypassable; this

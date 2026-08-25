@@ -94,7 +94,19 @@ function isValidChangeFrequency(freq: string): boolean {
 
 export function generateSitemapXML(entries: SitemapEntry[]): string {
   const header = '<?xml version="1.0" encoding="UTF-8"?>\n';
-  const urlsetOpen = '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
+  // Namespaces are declared only when used. Announcing image or xhtml on a
+  // sitemap that carries neither is noise that some validators flag.
+  const usesImages = entries.some((e) => e.images && e.images.length > 0);
+  const usesAlternates = entries.some((e) => e.alternates && e.alternates.length > 0);
+
+  let urlsetOpen = '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"';
+  if (usesImages) {
+    urlsetOpen += '\n        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"';
+  }
+  if (usesAlternates) {
+    urlsetOpen += '\n        xmlns:xhtml="http://www.w3.org/1999/xhtml"';
+  }
+  urlsetOpen += '>\n';
   const urlsetClose = '</urlset>';
 
   const urls = entries.map((entry) => {
@@ -111,6 +123,19 @@ export function generateSitemapXML(entries: SitemapEntry[]): string {
 
     if (entry.priority !== undefined) {
       url += `    <priority>${entry.priority}</priority>\n`;
+    }
+
+    // Extended schemas survive a round trip rather than being dropped on export.
+    for (const alternate of entry.alternates ?? []) {
+      url += `    <xhtml:link rel="alternate" hreflang="${escapeXml(alternate.hreflang)}" href="${escapeXml(alternate.href)}"/>\n`;
+    }
+
+    for (const image of entry.images ?? []) {
+      url += '    <image:image>\n';
+      url += `      <image:loc>${escapeXml(image.loc)}</image:loc>\n`;
+      if (image.title) url += `      <image:title>${escapeXml(image.title)}</image:title>\n`;
+      if (image.caption) url += `      <image:caption>${escapeXml(image.caption)}</image:caption>\n`;
+      url += '    </image:image>\n';
     }
 
     url += '  </url>';

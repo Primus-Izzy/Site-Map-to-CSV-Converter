@@ -14,10 +14,33 @@ export function DataPreview({ entries, totalUrls }: DataPreviewProps) {
   const [currentPage, setCurrentPage] = React.useState(1);
   const itemsPerPage = 20;
 
-  const totalPages = Math.ceil(entries.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
+  // Loading a different sitemap while deep in the pages would otherwise leave
+  // the reader on a page number the new data does not reach.
+  React.useEffect(() => setCurrentPage(1), [entries]);
+
+  const totalPages = Math.max(1, Math.ceil(entries.length / itemsPerPage));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
-  const currentEntries = entries.slice(startIndex, endIndex);
+  const currentEntries = React.useMemo(
+    () => entries.slice(startIndex, endIndex),
+    [entries, startIndex, endIndex]
+  );
+
+  // These were previously recomputed inside the header and again for every row,
+  // which is a full scan of the entry list 21 times per render.
+  const columns = React.useMemo(() => {
+    let source = false;
+    let images = false;
+    let alternates = false;
+    for (const entry of entries) {
+      if (entry.sitemapSource) source = true;
+      if (entry.images?.length) images = true;
+      if (entry.alternates?.length) alternates = true;
+      if (source && images && alternates) break;
+    }
+    return { source, images, alternates };
+  }, [entries]);
 
   if (entries.length === 0) {
     return null;
@@ -28,7 +51,7 @@ export function DataPreview({ entries, totalUrls }: DataPreviewProps) {
       <CardHeader>
         <CardTitle>Preview</CardTitle>
         <CardDescription>
-          Showing {startIndex + 1}-{Math.min(endIndex, entries.length)} of {totalUrls} URLs
+          Showing {startIndex + 1}–{Math.min(endIndex, entries.length)} of {totalUrls} URLs
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -41,15 +64,15 @@ export function DataPreview({ entries, totalUrls }: DataPreviewProps) {
                 <th className="text-left p-2 font-medium">Last Modified</th>
                 <th className="text-left p-2 font-medium">Change Freq</th>
                 <th className="text-left p-2 font-medium">Priority</th>
-                {entries.some((e) => e.sitemapSource) && (
-                  <th className="text-left p-2 font-medium">Source</th>
-                )}
+                {columns.images && <th className="text-left p-2 font-medium">Images</th>}
+                {columns.alternates && <th className="text-left p-2 font-medium">Languages</th>}
+                {columns.source && <th className="text-left p-2 font-medium">Source</th>}
               </tr>
             </thead>
             <tbody>
               {currentEntries.map((entry, index) => (
                 <tr key={startIndex + index} className="border-b hover:bg-muted/50">
-                  <td className="p-2 text-muted-foreground">{startIndex + index + 1}</td>
+                  <td className="p-2 tabular text-muted-foreground">{startIndex + index + 1}</td>
                   <td className="p-2 max-w-md truncate">
                     <a
                       href={entry.loc}
@@ -60,10 +83,23 @@ export function DataPreview({ entries, totalUrls }: DataPreviewProps) {
                       {entry.loc}
                     </a>
                   </td>
-                  <td className="p-2 whitespace-nowrap">{formatDate(entry.lastmod)}</td>
+                  <td className="p-2 whitespace-nowrap tabular">{formatDate(entry.lastmod)}</td>
                   <td className="p-2">{entry.changefreq || 'N/A'}</td>
-                  <td className="p-2">{entry.priority !== undefined ? entry.priority : 'N/A'}</td>
-                  {entries.some((e) => e.sitemapSource) && (
+                  <td className="p-2 tabular">{entry.priority !== undefined ? entry.priority : 'N/A'}</td>
+                  {columns.images && (
+                    <td
+                      className="p-2 tabular text-xs"
+                      title={entry.images?.map((img) => img.loc).join(', ')}
+                    >
+                      {entry.images?.length ?? 0}
+                    </td>
+                  )}
+                  {columns.alternates && (
+                    <td className="p-2 max-w-[10rem] truncate text-xs text-muted-foreground">
+                      {entry.alternates?.map((a) => a.hreflang).join(', ') || 'None'}
+                    </td>
+                  )}
+                  {columns.source && (
                     <td className="p-2 max-w-xs truncate text-xs text-muted-foreground">
                       {entry.sitemapSource || 'N/A'}
                     </td>
@@ -77,18 +113,18 @@ export function DataPreview({ entries, totalUrls }: DataPreviewProps) {
         {totalPages > 1 && (
           <div className="flex items-center justify-center gap-2 mt-4">
             <button
-              onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-              disabled={currentPage === 1}
+              onClick={() => setCurrentPage(Math.max(1, safePage - 1))}
+              disabled={safePage === 1}
               className="px-3 py-1 text-sm border rounded disabled:opacity-50 disabled:cursor-not-allowed hover:bg-muted"
             >
               Previous
             </button>
             <span className="text-sm">
-              Page {currentPage} of {totalPages}
+              Page {safePage} of {totalPages}
             </span>
             <button
-              onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
-              disabled={currentPage === totalPages}
+              onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))}
+              disabled={safePage === totalPages}
               className="px-3 py-1 text-sm border rounded disabled:opacity-50 disabled:cursor-not-allowed hover:bg-muted"
             >
               Next

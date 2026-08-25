@@ -1,5 +1,13 @@
 import { XMLParser } from 'fast-xml-parser';
-import type { SitemapEntry, SitemapIndexEntry, ParseResult } from '@/types/sitemap';
+import type {
+  SitemapEntry,
+  SitemapIndexEntry,
+  ParseResult,
+  SitemapImage,
+  SitemapAlternate,
+  SitemapVideo,
+  SitemapNews,
+} from '@/types/sitemap';
 
 // Next applies basePath to routing and static assets, but NOT to fetch() calls in
 // client code. Behind a sub-path a bare '/api/...' would hit the domain root and
@@ -71,6 +79,85 @@ function toChangefreq(value: unknown): SitemapEntry['changefreq'] {
   return undefined;
 }
 
+
+/*
+ * Extended schemas. Namespace prefixes are conventional, not guaranteed, so each
+ * lookup tries the common prefix and the bare local name. Anything absent stays
+ * undefined rather than becoming an empty array, so exports can tell "no images"
+ * from "this sitemap does not use the image schema".
+ */
+function pick(node: Record<string, unknown>, ...names: string[]): unknown {
+  for (const name of names) {
+    if (node[name] !== undefined) return node[name];
+  }
+  return undefined;
+}
+
+function parseImages(url: Record<string, unknown>): SitemapImage[] | undefined {
+  const raw = toArray<any>(pick(url, 'image:image', 'image'));
+  if (raw.length === 0) return undefined;
+
+  const images: SitemapImage[] = [];
+  for (const item of raw) {
+    // <image:image> wraps a <image:loc>, but some generators emit a bare string.
+    const loc = typeof item === 'string' ? item : toText(pick(item ?? {}, 'image:loc', 'loc'));
+    if (!loc) continue;
+    images.push({
+      loc,
+      title: toText(pick(item ?? {}, 'image:title', 'title')),
+      caption: toText(pick(item ?? {}, 'image:caption', 'caption')),
+    });
+  }
+  return images.length > 0 ? images : undefined;
+}
+
+function parseAlternates(url: Record<string, unknown>): SitemapAlternate[] | undefined {
+  const raw = toArray<any>(pick(url, 'xhtml:link', 'link'));
+  if (raw.length === 0) return undefined;
+
+  const alternates: SitemapAlternate[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const rel = toText(item['@_rel']);
+    if (rel && rel.toLowerCase() !== 'alternate') continue;
+    const hreflang = toText(item['@_hreflang']);
+    const href = toText(item['@_href']);
+    if (!hreflang || !href) continue;
+    alternates.push({ hreflang, href });
+  }
+  return alternates.length > 0 ? alternates : undefined;
+}
+
+function parseVideo(url: Record<string, unknown>): SitemapVideo | undefined {
+  const item = toArray<any>(pick(url, 'video:video', 'video'))[0];
+  if (!item || typeof item !== 'object') return undefined;
+
+  const durationText = toText(pick(item, 'video:duration', 'duration'));
+  const duration = durationText ? parseInt(durationText, 10) : undefined;
+
+  const video: SitemapVideo = {
+    title: toText(pick(item, 'video:title', 'title')),
+    thumbnailLoc: toText(pick(item, 'video:thumbnail_loc', 'thumbnail_loc')),
+    contentLoc: toText(pick(item, 'video:content_loc', 'content_loc')),
+    duration: duration !== undefined && !Number.isNaN(duration) ? duration : undefined,
+  };
+  return Object.values(video).some((v) => v !== undefined) ? video : undefined;
+}
+
+function parseNews(url: Record<string, unknown>): SitemapNews | undefined {
+  const item = toArray<any>(pick(url, 'news:news', 'news'))[0];
+  if (!item || typeof item !== 'object') return undefined;
+
+  const publication = toArray<any>(pick(item, 'news:publication', 'publication'))[0] ?? {};
+  const news: SitemapNews = {
+    title: toText(pick(item, 'news:title', 'title')),
+    publicationDate: toText(pick(item, 'news:publication_date', 'publication_date')),
+    publicationName: toText(pick(publication, 'news:name', 'name')),
+    language: toText(pick(publication, 'news:language', 'language')),
+  };
+  return Object.values(news).some((v) => v !== undefined) ? news : undefined;
+}
+
 export function parseSitemap(xmlContent: string): ParseResult {
   const errors: string[] = [];
   let entries: SitemapEntry[] = [];
@@ -117,11 +204,16 @@ export function parseSitemap(xmlContent: string): ParseResult {
           skippedInvalid++;
           continue;
         }
+        const node = (url ?? {}) as Record<string, unknown>;
         entries.push({
           loc,
           lastmod: toText(url?.lastmod),
           changefreq: toChangefreq(url?.changefreq),
           priority: toPriority(url?.priority),
+          images: parseImages(node),
+          alternates: parseAlternates(node),
+          video: parseVideo(node),
+          news: parseNews(node),
         });
         if (entries.length >= MAX_ENTRIES) {
           errors.push(`Stopped after ${MAX_ENTRIES} URLs to keep the browser responsive.`);

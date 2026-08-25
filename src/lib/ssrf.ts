@@ -215,7 +215,7 @@ type LookupCallback = (
 
 /**
  * DNS lookup hook that rejects private results. Installed on the HTTP agent so it
- * runs for the actual socket connection — closing the DNS-rebinding window that a
+ * runs for the actual socket connection, closing the DNS-rebinding window that a
  * validate-then-fetch check would leave open.
  */
 function safeLookup(hostname: string, options: any, callback: LookupCallback): void {
