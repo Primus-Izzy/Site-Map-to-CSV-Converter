@@ -59,6 +59,16 @@ export interface ParseResult {
   isSitemapIndex: boolean;
   errors: string[];
   totalUrls: number;
+  /**
+   * Set when a sitemap index was only partly retrieved. Without this the caller
+   * cannot tell a complete result from one missing most of its URLs, and would
+   * report a partial fetch as a success.
+   */
+  partial?: {
+    fetched: number;
+    total: number;
+    rateLimited: boolean;
+  };
 }
 
 export interface FetchSitemapResponse {

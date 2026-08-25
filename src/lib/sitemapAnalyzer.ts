@@ -59,10 +59,12 @@ export function analyzeSitemap(entries: SitemapEntry[]): SitemapStatistics {
     // Count fields
     if (entry.lastmod) {
       stats.withLastModified++;
-      try {
-        dates.push(new Date(entry.lastmod));
-      } catch {
-        // Invalid date, skip
+      // `new Date` never throws, it returns Invalid Date, so the old try/catch
+      // caught nothing and the bad value reached toISOString() below, which does
+      // throw RangeError and took the whole Analytics tab down with it.
+      const parsed = new Date(entry.lastmod);
+      if (!Number.isNaN(parsed.getTime())) {
+        dates.push(parsed);
       }
     }
 
@@ -128,7 +130,9 @@ export function getTopDomains(stats: SitemapStatistics, limit: number = 10): Arr
     .map(([domain, count]) => ({
       domain,
       count,
-      percentage: Math.round((count / stats.totalUrls) * 100 * 10) / 10,
+      // An empty sitemap would otherwise make every percentage NaN.
+      percentage:
+        stats.totalUrls === 0 ? 0 : Math.round((count / stats.totalUrls) * 100 * 10) / 10,
     }))
     .sort((a, b) => b.count - a.count)
     .slice(0, limit);

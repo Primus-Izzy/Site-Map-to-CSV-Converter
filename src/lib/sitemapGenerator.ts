@@ -98,6 +98,8 @@ export function generateSitemapXML(entries: SitemapEntry[]): string {
   // sitemap that carries neither is noise that some validators flag.
   const usesImages = entries.some((e) => e.images && e.images.length > 0);
   const usesAlternates = entries.some((e) => e.alternates && e.alternates.length > 0);
+  const usesVideo = entries.some((e) => e.video);
+  const usesNews = entries.some((e) => e.news);
 
   let urlsetOpen = '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"';
   if (usesImages) {
@@ -105,6 +107,12 @@ export function generateSitemapXML(entries: SitemapEntry[]): string {
   }
   if (usesAlternates) {
     urlsetOpen += '\n        xmlns:xhtml="http://www.w3.org/1999/xhtml"';
+  }
+  if (usesVideo) {
+    urlsetOpen += '\n        xmlns:video="http://www.google.com/schemas/sitemap-video/1.1"';
+  }
+  if (usesNews) {
+    urlsetOpen += '\n        xmlns:news="http://www.google.com/schemas/sitemap-news/0.9"';
   }
   urlsetOpen += '>\n';
   const urlsetClose = '</urlset>';
@@ -136,6 +144,42 @@ export function generateSitemapXML(entries: SitemapEntry[]): string {
       if (image.title) url += `      <image:title>${escapeXml(image.title)}</image:title>\n`;
       if (image.caption) url += `      <image:caption>${escapeXml(image.caption)}</image:caption>\n`;
       url += '    </image:image>\n';
+    }
+
+    if (entry.video) {
+      const video = entry.video;
+      url += '    <video:video>\n';
+      if (video.thumbnailLoc) {
+        url += `      <video:thumbnail_loc>${escapeXml(video.thumbnailLoc)}</video:thumbnail_loc>\n`;
+      }
+      if (video.title) url += `      <video:title>${escapeXml(video.title)}</video:title>\n`;
+      if (video.contentLoc) {
+        url += `      <video:content_loc>${escapeXml(video.contentLoc)}</video:content_loc>\n`;
+      }
+      if (video.duration !== undefined) {
+        url += `      <video:duration>${escapeXml(video.duration)}</video:duration>\n`;
+      }
+      url += '    </video:video>\n';
+    }
+
+    if (entry.news) {
+      const news = entry.news;
+      url += '    <news:news>\n';
+      if (news.publicationName || news.language) {
+        url += '      <news:publication>\n';
+        if (news.publicationName) {
+          url += `        <news:name>${escapeXml(news.publicationName)}</news:name>\n`;
+        }
+        if (news.language) {
+          url += `        <news:language>${escapeXml(news.language)}</news:language>\n`;
+        }
+        url += '      </news:publication>\n';
+      }
+      if (news.publicationDate) {
+        url += `      <news:publication_date>${escapeXml(news.publicationDate)}</news:publication_date>\n`;
+      }
+      if (news.title) url += `      <news:title>${escapeXml(news.title)}</news:title>\n`;
+      url += '    </news:news>\n';
     }
 
     url += '  </url>';
@@ -176,4 +220,34 @@ export function generateSitemapFilename(prefix: string = 'sitemap'): string {
   const date = new Date();
   const timestamp = date.toISOString().replace(/[:.]/g, '-').slice(0, -5);
   return `${prefix}_${timestamp}.xml`;
+}
+
+export interface SitemapIndexPart {
+  /** Public URL the split file will be published at. */
+  loc: string;
+  lastmod?: string;
+}
+
+/**
+ * Builds the <sitemapindex> that ties split parts together. Splitting a large
+ * sitemap is only half the job: search engines still need one file to submit,
+ * and that file must list the parts by their published URL.
+ */
+export function generateSitemapIndexXML(parts: SitemapIndexPart[]): string {
+  const header = '<?xml version="1.0" encoding="UTF-8"?>\n';
+  const open = '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
+
+  const body = parts
+    .map((part) => {
+      let entry = '  <sitemap>\n';
+      entry += `    <loc>${escapeXml(part.loc)}</loc>\n`;
+      if (part.lastmod) {
+        entry += `    <lastmod>${escapeXml(part.lastmod)}</lastmod>\n`;
+      }
+      entry += '  </sitemap>';
+      return entry;
+    })
+    .join('\n');
+
+  return header + open + body + '\n</sitemapindex>';
 }

@@ -54,13 +54,19 @@ export function URLInput({ onFetch, disabled, loading }: URLInputProps) {
                 onChange={(e) => setUrl(e.target.value)}
                 disabled={disabled || loading}
                 className={error ? 'border-destructive' : ''}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? 'url-input-error' : undefined}
               />
               <Button type="submit" disabled={disabled || loading}>
                 {loading ? 'Fetching...' : 'Fetch'}
               </Button>
             </div>
             {error && (
-              <p className="text-sm text-destructive">{error}</p>
+              // Tied to the input so a screen reader announces it on focus,
+              // rather than the red border being the only signal.
+              <p id="url-input-error" role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
             )}
           </div>
         </form>

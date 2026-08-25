@@ -5,7 +5,7 @@ import { Merge, Upload, X, Download } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { parseSitemap } from '@/lib/sitemapParser';
-import { mergeSitemaps } from '@/lib/sitemapMerger';
+import { mergeSitemaps, type MergeResult } from '@/lib/sitemapMerger';
 import { generateSitemapXML, downloadXML } from '@/lib/sitemapGenerator';
 import type { SitemapEntry } from '@/types/sitemap';
 
@@ -16,20 +16,50 @@ interface SitemapFile {
 
 export function SitemapMerger() {
   const [sitemaps, setSitemaps] = React.useState<SitemapFile[]>([]);
-  const [mergeResult, setMergeResult] = React.useState<any>(null);
+  const [mergeResult, setMergeResult] = React.useState<MergeResult | null>(null);
+  const [fileErrors, setFileErrors] = React.useState<string[]>([]);
   const [removeDuplicates, setRemoveDuplicates] = React.useState(true);
   const [sortByPriority, setSortByPriority] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
+  // Any change to the inputs invalidates a merge that was computed from the old
+  // ones. Without this, adding a file after merging left the counts describing
+  // the previous set while Download wrote a sitemap missing the new file.
+  React.useEffect(() => {
+    setMergeResult(null);
+  }, [sitemaps, removeDuplicates, sortByPriority]);
+
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
+
+    setFileErrors([]);
 
     Array.from(files).forEach((file) => {
       const reader = new FileReader();
       reader.onload = (event) => {
         const content = event.target?.result as string;
         const result = parseSitemap(content);
+
+        if (result.isSitemapIndex) {
+          setFileErrors((prev) => [
+            ...prev,
+            `${file.name} is a sitemap index, not a sitemap. Load it in the Converter tab first, then export and merge that.`,
+          ]);
+          return;
+        }
+
+        if (result.entries.length === 0) {
+          setFileErrors((prev) => [
+            ...prev,
+            `${file.name}: ${result.errors[0] ?? 'no URLs found in this file.'}`,
+          ]);
+          return;
+        }
+
+        if (result.errors.length > 0) {
+          setFileErrors((prev) => [...prev, `${file.name}: ${result.errors.join('; ')}`]);
+        }
 
         setSitemaps((prev) => [
           ...prev,
@@ -38,6 +68,9 @@ export function SitemapMerger() {
             entries: result.entries,
           },
         ]);
+      };
+      reader.onerror = () => {
+        setFileErrors((prev) => [...prev, `Could not read ${file.name}. Try selecting it again.`]);
       };
       reader.readAsText(file);
     });
@@ -124,10 +157,11 @@ export function SitemapMerger() {
                   </div>
                   <Button
                     onClick={() => handleRemoveSitemap(index)}
+                    aria-label={`Remove ${sitemap.name}`}
                     variant="ghost"
                     size="sm"
                   >
-                    <X className="w-4 h-4" />
+                    <X className="w-4 h-4" aria-hidden="true" />
                   </Button>
                 </div>
               ))}
@@ -171,6 +205,26 @@ export function SitemapMerger() {
         >
           Merge Sitemaps
         </Button>
+
+        {sitemaps.length < 2 && fileErrors.length === 0 && (
+          <p className="text-sm text-muted-foreground text-center">
+            Add at least two sitemaps to merge them.
+          </p>
+        )}
+
+        {fileErrors.length > 0 && (
+          <div
+            role="alert"
+            className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm"
+          >
+            <p className="font-medium text-destructive">Some files could not be used</p>
+            <ul className="mt-1 list-inside list-disc space-y-1 text-muted-foreground">
+              {fileErrors.map((message) => (
+                <li key={message}>{message}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {/* Results */}
         {mergeResult && (

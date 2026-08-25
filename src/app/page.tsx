@@ -11,11 +11,12 @@ import { SitemapComparison } from '@/components/SitemapComparison';
 import { SitemapMerger } from '@/components/SitemapMerger';
 import { ValidationReport } from '@/components/ValidationReport';
 import { AnswerEnginePanel } from '@/components/AnswerEnginePanel';
+import { SitemapSplitter } from '@/components/SitemapSplitter';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { parseSitemap, fetchAndParseSitemap, fetchSitemapIndex } from '@/lib/sitemapParser';
+import { parseSitemapFile, fetchAndParseSitemap, fetchSitemapIndex } from '@/lib/sitemapParser';
 import type { SitemapEntry, ParseResult } from '@/types/sitemap';
 import {
   AlertCircle,
@@ -26,6 +27,7 @@ import {
   Merge,
   ShieldCheck,
   Sparkles,
+  Scissors,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -52,20 +54,28 @@ export default function Home() {
   const [errors, setErrors] = React.useState<string[]>([]);
   const [loading, setLoading] = React.useState(false);
   const [processingIndex, setProcessingIndex] = React.useState(false);
-  const [indexProgress, setIndexProgress] = React.useState({ completed: 0, total: 0 });
+  const [indexProgress, setIndexProgress] = React.useState({
+    completed: 0,
+    total: 0,
+    waitingSeconds: 0,
+  });
+  const [partial, setPartial] = React.useState<ParseResult['partial']>(undefined);
 
   const handleParseResult = async (result: ParseResult) => {
     setErrors(result.errors);
 
     if (result.isSitemapIndex && result.entries.length > 0) {
       setProcessingIndex(true);
-      setIndexProgress({ completed: 0, total: result.entries.length });
+      setIndexProgress({ completed: 0, total: result.entries.length, waitingSeconds: 0 });
       try {
-        const indexResult = await fetchSitemapIndex(result, (completed, total) =>
-          setIndexProgress({ completed, total })
+        const indexResult = await fetchSitemapIndex(
+          result,
+          (completed, total, waitingSeconds) =>
+            setIndexProgress({ completed, total, waitingSeconds: waitingSeconds ?? 0 })
         );
         setEntries(indexResult.entries);
         setTotalUrls(indexResult.totalUrls);
+        setPartial(indexResult.partial);
         setErrors((prev) => [...prev, ...indexResult.errors]);
       } catch (error) {
         setErrors((prev) => [
@@ -86,9 +96,10 @@ export default function Home() {
     setEntries([]);
     setErrors([]);
     setTotalUrls(0);
+    setPartial(undefined);
 
     try {
-      const result = parseSitemap(content);
+      const result = parseSitemapFile(content, filename);
       await handleParseResult(result);
     } catch (error) {
       setErrors([`Error processing file: ${error instanceof Error ? error.message : 'Unknown error'}`]);
@@ -102,6 +113,7 @@ export default function Home() {
     setEntries([]);
     setErrors([]);
     setTotalUrls(0);
+    setPartial(undefined);
 
     try {
       const result = await fetchAndParseSitemap(url);
@@ -135,7 +147,7 @@ export default function Home() {
 
           {/* Tabbed Interface */}
           <Tabs defaultValue="converter" className="w-full">
-            <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 mb-8">
+            <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 mb-8">
               <TabsTrigger value="converter">
                 <FileText className="w-4 h-4 mr-2" aria-hidden="true" />
                 Converter
@@ -151,6 +163,10 @@ export default function Home() {
               <TabsTrigger value="answer-engine">
                 <Sparkles className="w-4 h-4 mr-2" aria-hidden="true" />
                 AI Readiness
+              </TabsTrigger>
+              <TabsTrigger value="split">
+                <Scissors className="w-4 h-4 mr-2" aria-hidden="true" />
+                Split
               </TabsTrigger>
               <TabsTrigger value="csv-to-sitemap">
                 <Repeat className="w-4 h-4 mr-2" aria-hidden="true" />
@@ -195,7 +211,9 @@ export default function Home() {
                       <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
                       <p className="text-muted-foreground">
                         {processingIndex
-                          ? `Fetching referenced sitemaps (${indexProgress.completed} of ${indexProgress.total})...`
+                          ? indexProgress.waitingSeconds > 0
+                            ? `Rate limit reached, waiting ${indexProgress.waitingSeconds}s before continuing (${indexProgress.completed} of ${indexProgress.total} done)...`
+                            : `Fetching referenced sitemaps (${indexProgress.completed} of ${indexProgress.total})...`
                           : 'Processing sitemap...'}
                       </p>
                     </div>
@@ -221,11 +239,27 @@ export default function Home() {
               {/* Results */}
               {entries.length > 0 && !loading && !processingIndex && (
                 <div className="space-y-6">
+                  {partial && (
+                    <Alert variant="destructive">
+                      <AlertCircle className="h-4 w-4" />
+                      <AlertTitle>This result is incomplete</AlertTitle>
+                      <AlertDescription>
+                        {partial.fetched} of {partial.total} referenced sitemaps were
+                        retrieved
+                        {partial.rateLimited
+                          ? ', because the rate limit was reached. Wait a minute and load it again to get the rest.'
+                          : '. The rest could not be fetched.'}{' '}
+                        Every count and export below covers only what was retrieved.
+                      </AlertDescription>
+                    </Alert>
+                  )}
                   <div className="flex items-center justify-between">
                     <div>
                       <h2 className="text-2xl font-semibold">Results</h2>
                       <p className="text-muted-foreground">
-                        Successfully parsed {totalUrls} URL{totalUrls !== 1 ? 's' : ''}
+                        {partial
+                          ? `Parsed ${totalUrls} URLs from ${partial.fetched} of ${partial.total} sitemaps`
+                          : `Successfully parsed ${totalUrls} URL${totalUrls !== 1 ? 's' : ''}`}
                       </p>
                     </div>
                     <ExportDropdown entries={entries} />
@@ -279,6 +313,18 @@ export default function Home() {
                 <EmptyTab
                   Icon={Sparkles}
                   message="Load a sitemap in the Converter tab to see answer engine signals"
+                />
+              )}
+            </TabsContent>
+
+            {/* Split Tab */}
+            <TabsContent value="split">
+              {entries.length > 0 ? (
+                <SitemapSplitter entries={entries} />
+              ) : (
+                <EmptyTab
+                  Icon={Scissors}
+                  message="Load a sitemap in the Converter tab to split it into parts"
                 />
               )}
             </TabsContent>

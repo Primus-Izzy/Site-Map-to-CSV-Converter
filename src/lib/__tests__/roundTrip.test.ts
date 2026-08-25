@@ -62,3 +62,59 @@ describe('extended schema round trip', () => {
     expect(csv).toContain("'=HYPERLINK");
   });
 });
+
+const VIDEO_NEWS_SITEMAP = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:video="http://www.google.com/schemas/sitemap-video/1.1"
+        xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
+  <url>
+    <loc>https://example.com/watch</loc>
+    <video:video>
+      <video:thumbnail_loc>https://example.com/t.jpg</video:thumbnail_loc>
+      <video:title>A video</video:title>
+      <video:duration>600</video:duration>
+    </video:video>
+  </url>
+  <url>
+    <loc>https://example.com/story</loc>
+    <news:news>
+      <news:publication>
+        <news:name>The Example</news:name>
+        <news:language>en</news:language>
+      </news:publication>
+      <news:publication_date>2026-01-15</news:publication_date>
+      <news:title>Something happened</news:title>
+    </news:news>
+  </url>
+</urlset>`;
+
+describe('video and news round trip', () => {
+  it('regenerates video entries instead of dropping them', () => {
+    const first = parseSitemap(VIDEO_NEWS_SITEMAP);
+    const xml = generateSitemapXML(first.entries);
+    expect(xml).toContain('xmlns:video=');
+    expect(xml).toContain('<video:title>A video</video:title>');
+
+    const second = parseSitemap(xml);
+    expect(second.entries[0].video?.title).toBe('A video');
+    expect(second.entries[0].video?.duration).toBe(600);
+    expect(second.entries[0].video?.thumbnailLoc).toBe('https://example.com/t.jpg');
+  });
+
+  it('regenerates news entries including the nested publication', () => {
+    const xml = generateSitemapXML(parseSitemap(VIDEO_NEWS_SITEMAP).entries);
+    const second = parseSitemap(xml);
+    expect(second.entries[1].news).toEqual({
+      title: 'Something happened',
+      publicationName: 'The Example',
+      publicationDate: '2026-01-15',
+      language: 'en',
+    });
+  });
+
+  it('omits video and news namespaces when unused', () => {
+    const xml = generateSitemapXML([{ loc: 'https://example.com/' }]);
+    expect(xml).not.toContain('xmlns:video');
+    expect(xml).not.toContain('xmlns:news');
+  });
+});

@@ -14,6 +14,47 @@ export interface MergeResult {
   sources: string[];
 }
 
+/** Parses a lastmod, returning null rather than an Invalid Date. */
+function toTime(value: string | undefined): number | null {
+  if (!value) return null;
+  const time = new Date(value).getTime();
+  return Number.isNaN(time) ? null : time;
+}
+
+/**
+ * Combines two entries for the same URL, keeping the richer value for each field
+ * rather than discarding one side wholesale. Merging used to pick a winner with
+ * a spread, so any images, hreflang alternates, video or news the winner lacked
+ * were silently lost even though the other file supplied them.
+ */
+function combineEntries(
+  winner: SitemapEntry,
+  loser: SitemapEntry,
+  sitemapSource: string
+): SitemapEntry {
+  const images = [...(winner.images ?? []), ...(loser.images ?? [])];
+  const alternates = [...(winner.alternates ?? []), ...(loser.alternates ?? [])];
+
+  const uniqueImages = images.filter(
+    (image, index) => images.findIndex((other) => other.loc === image.loc) === index
+  );
+  const uniqueAlternates = alternates.filter(
+    (alt, index) => alternates.findIndex((other) => other.hreflang === alt.hreflang) === index
+  );
+
+  return {
+    loc: winner.loc,
+    lastmod: winner.lastmod ?? loser.lastmod,
+    changefreq: winner.changefreq ?? loser.changefreq,
+    priority: winner.priority ?? loser.priority,
+    images: uniqueImages.length > 0 ? uniqueImages : undefined,
+    alternates: uniqueAlternates.length > 0 ? uniqueAlternates : undefined,
+    video: winner.video ?? loser.video,
+    news: winner.news ?? loser.news,
+    sitemapSource,
+  };
+}
+
 export function mergeSitemaps(
   sitemaps: Array<{ entries: SitemapEntry[]; source: string }>,
   options: MergeOptions = {
@@ -25,6 +66,10 @@ export function mergeSitemaps(
   const urlMap = new Map<string, SitemapEntry>();
   const sources: string[] = [];
   let totalInputUrls = 0;
+  // A per-entry counter. The old key used totalInputUrls, which advances once
+  // per file, so every entry in the same file collided and duplicates within a
+  // single file were dropped even with removeDuplicates off.
+  let sequence = 0;
 
   sitemaps.forEach(({ entries, source }) => {
     sources.push(source);
@@ -32,49 +77,43 @@ export function mergeSitemaps(
 
     entries.forEach((entry) => {
       const url = entry.loc;
+      sequence++;
 
-      if (options.removeDuplicates) {
-        const existing = urlMap.get(url);
-
-        if (existing) {
-          // Handle duplicate
-          if (options.preferNewer && entry.lastmod && existing.lastmod) {
-            const existingDate = new Date(existing.lastmod);
-            const newDate = new Date(entry.lastmod);
-
-            if (newDate > existingDate) {
-              urlMap.set(url, {
-                ...entry,
-                sitemapSource: `${existing.sitemapSource}, ${source}`,
-              });
-            } else {
-              // Keep existing but update source
-              urlMap.set(url, {
-                ...existing,
-                sitemapSource: `${existing.sitemapSource}, ${source}`,
-              });
-            }
-          } else {
-            // Keep first occurrence but update source
-            urlMap.set(url, {
-              ...existing,
-              sitemapSource: `${existing.sitemapSource}, ${source}`,
-            });
-          }
-        } else {
-          urlMap.set(url, {
-            ...entry,
-            sitemapSource: source,
-          });
-        }
-      } else {
-        // Don't remove duplicates, just add all entries
-        const key = `${url}_${totalInputUrls}`;
-        urlMap.set(key, {
-          ...entry,
-          sitemapSource: source,
-        });
+      if (!options.removeDuplicates) {
+        urlMap.set(`${url}#${sequence}`, { ...entry, sitemapSource: source });
+        return;
       }
+
+      const existing = urlMap.get(url);
+      if (!existing) {
+        urlMap.set(url, { ...entry, sitemapSource: source });
+        return;
+      }
+
+      const combinedSource = existing.sitemapSource
+        ? `${existing.sitemapSource}, ${source}`
+        : source;
+
+      let winner = existing;
+      let loser = entry;
+
+      if (options.preferNewer) {
+        const existingTime = toTime(existing.lastmod);
+        const incomingTime = toTime(entry.lastmod);
+
+        // An entry that carries a date beats one that carries none. The old rule
+        // required both sides to have a date, so a dated entry lost to a
+        // dateless one purely because it arrived second.
+        if (incomingTime !== null && existingTime === null) {
+          winner = entry;
+          loser = existing;
+        } else if (incomingTime !== null && existingTime !== null && incomingTime > existingTime) {
+          winner = entry;
+          loser = existing;
+        }
+      }
+
+      urlMap.set(url, combineEntries(winner, loser, combinedSource));
     });
   });
 

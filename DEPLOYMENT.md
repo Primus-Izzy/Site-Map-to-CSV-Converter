@@ -17,6 +17,7 @@ Only one variable genuinely needs setting, plus two that should be set:
 | `NEXT_PUBLIC_SITE_URL` | Canonical URL for metadata, `robots.txt` and `sitemap.xml`. Without it these point at localhost. |
 | `UPSTASH_REDIS_REST_URL` | Shared rate-limit counters. See below. |
 | `UPSTASH_REDIS_REST_TOKEN` | As above. |
+| `RATE_LIMIT_TRUSTED_HEADER` | The one header your proxy rewrites. Defaults to `x-forwarded-for`, which is right for nginx, Docker and a plain Node host. Set it to `x-vercel-forwarded-for` on Vercel or `cf-connecting-ip` behind Cloudflare. |
 
 Everything else in `.env.example` has a working default.
 
@@ -127,19 +128,39 @@ Four details that will cost you an afternoon if missed:
 - **`^~`** stops nginx preferring WordPress's regex `.php` location for these URLs.
 - **`X-Forwarded-For $remote_addr`, not `$proxy_add_x_forwarded_for`.** The latter
   appends the client-supplied header, which lets anyone spoof their identity and
-  walk straight past the rate limiter.
+  walk straight past the rate limiter. Rewriting one header is only half the job:
+  nginx forwards every other header verbatim, so the app reads exactly one
+  header, named by `RATE_LIMIT_TRUSTED_HEADER` and defaulting to
+  `x-forwarded-for`. Leave that default on nginx. Do not add a fallback list.
 
 **4. Add to contentika.com's root `robots.txt`** (WordPress may generate this
 virtually; use a plugin's robots.txt editor or a real file):
 
 ```
+User-agent: *
 Disallow: /tools/api/
+
 Sitemap: https://contentika.com/tools/sitemap.xml
 ```
 
+The `User-agent` line matters: a `Disallow` that does not follow one belongs to no
+group and is ignored. `Sitemap` is independent of any group, so it sits outside.
+
 **5. Rate limiting needs no extra service here.** The in-memory limiter is correct
-for a single long-running Node process, Upstash only matters on autoscaling
+for a single long-running Node process. Upstash only matters on autoscaling
 platforms where each instance would keep its own counter.
+
+**6. Confirm the limiter cannot be bypassed** once the site is up. Both of these
+must return HTTP 429 after the configured number of requests, and the second is
+the one that catches a header-spoofing hole:
+
+```bash
+for i in $(seq 1 25); do curl -s -o /dev/null -w "%{http_code} " -X POST https://contentika.com/tools/api/fetch-sitemap -H 'Content-Type: application/json' -d '{"url":"https://example.com/sitemap.xml"}'; done; echo
+```
+
+```bash
+for i in $(seq 1 25); do curl -s -o /dev/null -w "%{http_code} " -X POST https://contentika.com/tools/api/fetch-sitemap -H 'Content-Type: application/json' -H "X-Vercel-Forwarded-For: 10.0.0.$i" -H "CF-Connecting-IP: 10.1.0.$i" -d '{"url":"https://example.com/sitemap.xml"}'; done; echo
+```
 
 ### On Vercel or Netlify instead
 
@@ -156,7 +177,9 @@ Crawlers only read `robots.txt` from the domain root, so `/tools/robots.txt` is
 ignored. Add these lines to the **parent site's** root `robots.txt` instead:
 
 ```
+User-agent: *
 Disallow: /tools/api/
+
 Sitemap: https://example.com/tools/sitemap.xml
 ```
 
@@ -202,8 +225,11 @@ docker build -t sitemap-tools .
 docker run -p 3000:3000 -e NEXT_PUBLIC_SITE_URL=https://your-domain.com sitemap-tools
 ```
 
-Note that `NEXT_PUBLIC_*` variables are inlined at build time, so pass them as
-build args if you need them baked into the client bundle:
+Note that `NEXT_PUBLIC_*` variables are inlined at build time, so they must be
+passed as build args rather than at run time. The Dockerfile declares
+`NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_BASE_PATH` as build args; Docker silently
+discards an argument the Dockerfile does not declare, so adding a new one means
+adding a matching `ARG` line too.
 
 ```bash
 docker build --build-arg NEXT_PUBLIC_SITE_URL=https://your-domain.com -t sitemap-tools .

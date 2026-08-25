@@ -8,10 +8,21 @@ type ToasterToast = {
   description?: React.ReactNode;
   action?: ToastActionElement;
   variant?: 'default' | 'destructive';
+  /**
+   * False once dismissed. The reducer always set this, but it was missing from
+   * the type, so nothing flagged that the renderer ignored it and the close
+   * button appeared dead until the removal timer fired.
+   */
+  open?: boolean;
 };
 
 const TOAST_LIMIT = 3;
-const TOAST_REMOVE_DELAY = 5000;
+// How long a toast stays on screen before dismissing itself. Nothing used to
+// dismiss them, so a message sat there until the next one pushed it out.
+const TOAST_VISIBLE_MS = 6000;
+// Grace period after dismissal so an exit transition can run before the node is
+// dropped from state.
+const TOAST_REMOVE_DELAY = 400;
 
 type State = {
   toasts: ToasterToast[];
@@ -150,8 +161,15 @@ function toast({ ...props }: Toast) {
     toast: {
       ...props,
       id,
+      open: true,
     },
   });
+
+  // Dismiss itself so a message does not sit on screen until the next one
+  // displaces it. A destructive toast carries an error worth reading, so it
+  // stays longer than a confirmation.
+  const visibleFor = props.variant === 'destructive' ? TOAST_VISIBLE_MS * 2 : TOAST_VISIBLE_MS;
+  setTimeout(dismiss, visibleFor);
 
   return {
     id: id,

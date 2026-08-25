@@ -140,6 +140,45 @@ function isBlockedIPv6(ip: string): boolean {
     return isBlockedIPv4(bytes.slice(12).join('.'));
   }
 
+  // IPv4-translated ::ffff:0:a.b.c.d (RFC 6052 style), judged by the IPv4 it carries.
+  if (
+    bytes.slice(0, 8).every((b) => b === 0) &&
+    bytes[8] === 0xff &&
+    bytes[9] === 0xff &&
+    bytes[10] === 0x00 &&
+    bytes[11] === 0x00
+  ) {
+    return isBlockedIPv4(bytes.slice(12).join('.'));
+  }
+
+  // 6to4, 2002::/16, embeds an IPv4 address in bytes 2 to 5. A 6to4 address
+  // built from a private IPv4 reaches that private host.
+  if (bytes[0] === 0x20 && bytes[1] === 0x02) {
+    return isBlockedIPv4(bytes.slice(2, 6).join('.'));
+  }
+
+  // Teredo, 2001:0000::/32, carries the client IPv4 in the last four bytes,
+  // obfuscated by a bitwise NOT.
+  if (bytes[0] === 0x20 && bytes[1] === 0x01 && bytes[2] === 0x00 && bytes[3] === 0x00) {
+    const client = bytes.slice(12).map((b) => (~b) & 0xff);
+    return isBlockedIPv4(client.join('.'));
+  }
+
+  // ISATAP interface identifiers embed an IPv4 after 5efe in bytes 10 and 11,
+  // under any prefix, so the address is judged by the IPv4 it carries.
+  if (bytes[10] === 0x5e && bytes[11] === 0xfe && (bytes[8] === 0x00 || bytes[8] === 0x02)) {
+    return isBlockedIPv4(bytes.slice(12).join('.'));
+  }
+
+  // Deprecated site-local fec0::/10, still routable on some internal networks.
+  if (bytes[0] === 0xfe && (bytes[1] & 0xc0) === 0xc0) return true;
+
+  // Discard prefix 100::/64 and the IETF protocol assignment block 2001:db8::/32
+  // (documentation) plus 2001::/23 generally.
+  if (bytes[0] === 0x01 && bytes[1] === 0x00 && bytes.slice(2, 8).every((b) => b === 0)) {
+    return true;
+  }
+
   if ((bytes[0] & 0xfe) === 0xfc) return true; // fc00::/7 unique local
   if (bytes[0] === 0xfe && (bytes[1] & 0xc0) === 0x80) return true; // fe80::/10 link-local
   if (bytes[0] === 0xff) return true; // ff00::/8 multicast

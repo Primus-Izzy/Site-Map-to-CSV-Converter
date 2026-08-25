@@ -158,6 +158,63 @@ function parseNews(url: Record<string, unknown>): SitemapNews | undefined {
   return Object.values(news).some((v) => v !== undefined) ? news : undefined;
 }
 
+/**
+ * A plain-text sitemap: one absolute URL per line, which the sitemaps.org
+ * protocol allows as an alternative to XML. The uploader accepts .txt, so
+ * without this the file was read and then rejected as "not a sitemap".
+ */
+export function parseUrlList(content: string): ParseResult {
+  const errors: string[] = [];
+  const entries: SitemapEntry[] = [];
+  const seen = new Set<string>();
+  let invalid = 0;
+
+  const lines = content.split(/\r?\n/);
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+
+    try {
+      const url = new URL(line);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+        invalid++;
+        continue;
+      }
+    } catch {
+      invalid++;
+      continue;
+    }
+
+    if (seen.has(line)) continue;
+    seen.add(line);
+    entries.push({ loc: line });
+
+    if (entries.length >= MAX_ENTRIES) {
+      errors.push(`Stopped after ${MAX_ENTRIES} URLs to keep the browser responsive.`);
+      break;
+    }
+  }
+
+  if (invalid > 0) {
+    errors.push(`Skipped ${invalid} line${invalid === 1 ? '' : 's'} that were not http or https URLs.`);
+  }
+  if (entries.length === 0 && invalid === 0) {
+    errors.push('No URLs found. A text sitemap needs one absolute URL per line.');
+  }
+
+  return { entries, isSitemapIndex: false, errors, totalUrls: entries.length };
+}
+
+/** Picks the right parser from the file's shape rather than its extension. */
+export function parseSitemapFile(content: string, filename?: string): ParseResult {
+  const trimmed = content.trimStart();
+  const looksLikeXml = trimmed.startsWith('<');
+  if (!looksLikeXml && (filename?.toLowerCase().endsWith('.txt') || !looksLikeXml)) {
+    return parseUrlList(content);
+  }
+  return parseSitemap(content);
+}
+
 export function parseSitemap(xmlContent: string): ParseResult {
   const errors: string[] = [];
   let entries: SitemapEntry[] = [];
@@ -243,6 +300,17 @@ export function parseSitemap(xmlContent: string): ParseResult {
   };
 }
 
+class RateLimitedError extends Error {
+  retryAfterSeconds: number;
+  constructor(retryAfterSeconds: number) {
+    super('Rate limited');
+    this.name = 'RateLimitedError';
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export async function fetchAndParseSitemap(url: string): Promise<ParseResult> {
   const errors: string[] = [];
 
@@ -265,6 +333,11 @@ export async function fetchAndParseSitemap(url: string): Promise<ParseResult> {
       };
     }
 
+    if (response.status === 429) {
+      const retryAfter = parseInt(response.headers.get('retry-after') || '5', 10);
+      throw new RateLimitedError(Number.isFinite(retryAfter) ? retryAfter : 5);
+    }
+
     if (!response.ok || !data.success || !data.data) {
       errors.push(data.error || `Failed to fetch sitemap (HTTP ${response.status})`);
       return { entries: [], isSitemapIndex: false, errors, totalUrls: 0 };
@@ -272,6 +345,7 @@ export async function fetchAndParseSitemap(url: string): Promise<ParseResult> {
 
     return parseSitemap(data.data);
   } catch (error) {
+    if (error instanceof RateLimitedError) throw error;
     errors.push(
       `Could not reach the server: ${error instanceof Error ? error.message : 'unknown error'}`
     );
@@ -279,9 +353,44 @@ export async function fetchAndParseSitemap(url: string): Promise<ParseResult> {
   }
 }
 
+/**
+ * A sitemap index fans one user action out into one request per child, and those
+ * requests go through the same rate-limited endpoint. A 50 part index therefore
+ * trips the limit partway through. Waiting for the window to reset is better
+ * than reporting most of the URLs as missing.
+ */
+async function fetchChildWithRetry(
+  url: string,
+  onWait: (seconds: number) => void
+): Promise<{ result: ParseResult; rateLimited: boolean }> {
+  let rateLimited = false;
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return { result: await fetchAndParseSitemap(url), rateLimited };
+    } catch (error) {
+      if (!(error instanceof RateLimitedError)) throw error;
+      rateLimited = true;
+      const wait = Math.min(error.retryAfterSeconds, 65);
+      onWait(wait);
+      await sleep(wait * 1000 + 250);
+    }
+  }
+
+  return {
+    result: {
+      entries: [],
+      isSitemapIndex: false,
+      errors: ['Still rate limited after waiting. Try again in a minute.'],
+      totalUrls: 0,
+    },
+    rateLimited: true,
+  };
+}
+
 export async function fetchSitemapIndex(
   indexResult: ParseResult,
-  onProgress?: (completed: number, total: number) => void
+  onProgress?: (completed: number, total: number, waitingSeconds?: number) => void
 ): Promise<ParseResult> {
   const errors: string[] = [...indexResult.errors];
   const allEntries: SitemapEntry[] = [];
@@ -289,10 +398,18 @@ export async function fetchSitemapIndex(
   const sitemapUrls = indexResult.entries.map((entry) => entry.loc).slice(0, MAX_SITEMAPS);
   let completed = 0;
   let truncated = false;
+  let fetched = 0;
+  let rateLimited = false;
 
   for (let i = 0; i < sitemapUrls.length && !truncated; i += CONCURRENT_LIMIT) {
     const batch = sitemapUrls.slice(i, i + CONCURRENT_LIMIT);
-    const results = await Promise.allSettled(batch.map((url) => fetchAndParseSitemap(url)));
+    const results = await Promise.allSettled(
+      batch.map((url) =>
+        fetchChildWithRetry(url, (seconds) =>
+          onProgress?.(completed, sitemapUrls.length, seconds)
+        )
+      )
+    );
 
     results.forEach((result, batchIndex) => {
       const url = batch[batchIndex];
@@ -303,9 +420,13 @@ export async function fetchSitemapIndex(
         return;
       }
 
-      const parseResult = result.value;
+      const { result: parseResult, rateLimited: hitLimit } = result.value;
+      if (hitLimit) rateLimited = true;
+
       if (parseResult.errors.length > 0) {
         errors.push(`${url}: ${parseResult.errors.join('; ')}`);
+      } else {
+        fetched++;
       }
 
       for (const entry of parseResult.entries) {
@@ -324,10 +445,18 @@ export async function fetchSitemapIndex(
     errors.push(`Stopped after ${MAX_ENTRIES} URLs to keep the browser responsive.`);
   }
 
+  const incomplete = fetched < sitemapUrls.length;
+  if (incomplete) {
+    errors.push(
+      `Only ${fetched} of ${sitemapUrls.length} referenced sitemaps were retrieved, so this result is incomplete.`
+    );
+  }
+
   return {
     entries: allEntries,
     isSitemapIndex: true,
     errors,
     totalUrls: allEntries.length,
+    partial: incomplete ? { fetched, total: sitemapUrls.length, rateLimited } : undefined,
   };
 }

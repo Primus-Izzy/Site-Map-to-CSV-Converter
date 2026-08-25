@@ -11,6 +11,11 @@ export const dynamic = 'force-dynamic';
 const FETCH_TIMEOUT = parseInt(process.env.FETCH_TIMEOUT || '15000', 10);
 const MAX_CONTENT_BYTES = parseInt(process.env.MAX_SITEMAP_BYTES || String(25 * 1024 * 1024), 10);
 const MAX_REDIRECTS = 5;
+// axios `timeout` bounds only the wait for response headers. For a streamed body
+// it stops applying once headers arrive, so a server that sends one byte every
+// few seconds holds the connection open indefinitely. These bound the body read.
+const BODY_IDLE_TIMEOUT = parseInt(process.env.BODY_IDLE_TIMEOUT || '10000', 10);
+const BODY_TOTAL_TIMEOUT = parseInt(process.env.BODY_TOTAL_TIMEOUT || '60000', 10);
 
 const VALID_CONTENT_TYPES = [
   'application/xml',
@@ -19,8 +24,12 @@ const VALID_CONTENT_TYPES = [
   'application/atom+xml',
   'application/octet-stream',
   'text/plain',
-  'application/gzip',
 ];
+
+// Requests carrying a body larger than this are refused before it is buffered.
+// The URL cannot exceed 2048 characters, so anything past a small ceiling is
+// either a mistake or an attempt to make the server hold megabytes in memory.
+const MAX_REQUEST_BODY_BYTES = 8 * 1024;
 
 function errorResponse(message: string, status: number, headers: Record<string, string> = {}) {
   return NextResponse.json({ success: false, error: message }, { status, headers });
@@ -38,10 +47,19 @@ export async function POST(request: NextRequest) {
     });
   }
 
+  // Checked before reading, so an oversized body is never buffered.
+  const declaredBodySize = parseInt(request.headers.get('content-length') || '0', 10);
+  if (declaredBodySize > MAX_REQUEST_BODY_BYTES) {
+    return errorResponse('Request body is too large', 413, limitHeaders);
+  }
+
   let url: string;
   try {
-    const body = await request.json();
-    url = body?.url;
+    const raw = await request.text();
+    if (raw.length > MAX_REQUEST_BODY_BYTES) {
+      return errorResponse('Request body is too large', 413, limitHeaders);
+    }
+    url = JSON.parse(raw)?.url;
   } catch {
     return errorResponse('Request body must be valid JSON', 400, limitHeaders);
   }
@@ -104,11 +122,23 @@ async function fetchWithRevalidatedRedirects(
       continue;
     }
 
-    const contentType = String(response.headers['content-type'] || '');
-    if (contentType && !VALID_CONTENT_TYPES.some((t) => contentType.toLowerCase().includes(t))) {
+    // A missing content-type used to skip this check entirely, so any HTML page
+    // sailed through and failed later as a confusing parse error. Treat an
+    // absent header as unknown and reject it with the same message.
+    const contentType = String(response.headers['content-type'] || '').toLowerCase();
+    if (contentType.includes('gzip') || contentType.includes('application/x-gzip')) {
       response.data?.destroy?.();
       throw new HttpUpstreamError(
-        `Expected an XML sitemap but the server returned "${contentType.split(';')[0]}"`,
+        'This sitemap is gzipped. Download and unzip it, then upload the .xml file.',
+        415
+      );
+    }
+    if (!VALID_CONTENT_TYPES.some((t) => contentType.includes(t))) {
+      response.data?.destroy?.();
+      throw new HttpUpstreamError(
+        contentType
+          ? `Expected an XML sitemap but the server returned "${contentType.split(';')[0]}"`
+          : 'The server did not say what it sent, and it does not look like a sitemap.',
         415
       );
     }
@@ -130,30 +160,65 @@ async function fetchWithRevalidatedRedirects(
 }
 
 /**
- * Reads the body while enforcing the byte cap as it arrives. A Content-Length
- * header alone is not trustworthy, it can be absent or understated.
+ * Reads the body while enforcing the byte cap as it arrives, plus an idle and a
+ * total deadline. A Content-Length header alone is not trustworthy: it can be
+ * absent or understated, and a trickling server can otherwise hold the socket
+ * open for as long as it likes.
  */
 async function readStreamWithLimit(stream: Readable, maxBytes: number): Promise<string> {
   const chunks: Buffer[] = [];
   let total = 0;
 
   return new Promise((resolve, reject) => {
+    let idleTimer: NodeJS.Timeout;
+    let settled = false;
+
+    const finish = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(idleTimer);
+      clearTimeout(totalTimer);
+      stream.removeAllListeners();
+      fn();
+    };
+
+    const abort = (message: string, status: number) => {
+      // Destroying the stream is what actually releases the socket back to the
+      // agent; resolving the promise alone would leave it held open.
+      stream.destroy();
+      finish(() => reject(new HttpUpstreamError(message, status)));
+    };
+
+    const totalTimer = setTimeout(
+      () => abort('The sitemap server took too long to send the file', 504),
+      BODY_TOTAL_TIMEOUT
+    );
+
+    const resetIdle = () => {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(
+        () => abort('The sitemap server stopped sending data', 504),
+        BODY_IDLE_TIMEOUT
+      );
+    };
+    resetIdle();
+
     stream.on('data', (chunk: Buffer) => {
+      if (settled) return;
+      resetIdle();
       total += chunk.length;
       if (total > maxBytes) {
-        stream.destroy();
-        reject(
-          new HttpUpstreamError(
-            `Sitemap exceeds the ${Math.round(maxBytes / 1024 / 1024)}MB limit`,
-            413
-          )
-        );
+        abort(`Sitemap exceeds the ${Math.round(maxBytes / 1024 / 1024)}MB limit`, 413);
         return;
       }
       chunks.push(chunk);
     });
-    stream.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
-    stream.on('error', reject);
+
+    stream.on('end', () => finish(() => resolve(Buffer.concat(chunks).toString('utf8'))));
+    stream.on('error', (error) => {
+      stream.destroy();
+      finish(() => reject(error));
+    });
   });
 }
 

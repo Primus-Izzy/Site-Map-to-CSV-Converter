@@ -23,9 +23,3 @@ export const SITE_URL =
 
 /** True when the app is not at the domain root. */
 export const IS_SUBPATH = BASE_PATH.length > 0;
-
-/**
- * Origin without the base path, needed because robots.txt is only ever read from
- * the domain root, never from a sub-path.
- */
-export const SITE_ORIGIN = IS_SUBPATH ? SITE_URL.slice(0, -BASE_PATH.length) : SITE_URL;

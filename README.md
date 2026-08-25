@@ -34,6 +34,13 @@ hreflang coverage and image coverage. A sitemap holds URLs and metadata rather
 than page content, so these describe the shape of the URL set. They cannot tell
 you whether a page will be cited, and the interface says so.
 
+**Split.** Break a sitemap over the 50,000 URL protocol limit into parts, or
+separate it by hostname, and generate the sitemap index that ties the parts
+together. This closes the loop on the two problems the validator detects.
+
+**Text URL lists.** Upload a plain `.txt` file with one absolute URL per line as
+an alternative to XML, which the sitemaps.org protocol allows.
+
 **Extended schemas.** Image, video, news and hreflang entries are parsed,
 displayed, exported to CSV as extra columns, and preserved when regenerating XML.
 Extra columns appear only when the sitemap actually uses that schema, so a plain
@@ -89,7 +96,7 @@ that matter most in production:
 | `NEXT_PUBLIC_BASE_PATH` | unset | Serve under a sub-path such as `/tools`. Build-time value |
 | `FETCH_TIMEOUT` | `15000` | Outbound fetch timeout, ms |
 | `MAX_SITEMAP_BYTES` | `26214400` | Largest remote sitemap accepted |
-| `RATE_LIMIT_MAX_REQUESTS` | `20` | Fetch requests per IP per window |
+| `RATE_LIMIT_MAX_REQUESTS` | `60` | Fetch requests per IP per window. Keep at or above `NEXT_PUBLIC_MAX_SITEMAPS` |
 | `RATE_LIMIT_WINDOW_SECONDS` | `60` | Rate limit window |
 | `UPSTASH_REDIS_REST_URL` | unset | Shared rate-limit store, see below |
 | `UPSTASH_REDIS_REST_TOKEN` | unset | Shared rate-limit store, see below |
@@ -114,6 +121,7 @@ src/
   lib/
     ssrf.ts              Address validation and the safe DNS lookup agent
     sitemapValidator.ts  Protocol and limit checks
+    sitemapMerger.ts     Merging and splitting
     answerEngineSignals.ts  Structural GEO/AEO signals
     rateLimit.ts         Upstash-backed limiter with in-memory fallback
     sitemapParser.ts     XML parsing and sitemap index traversal
@@ -122,7 +130,6 @@ src/
     exportFormats.ts     JSON and Excel export
     sitemapAnalyzer.ts   Statistics
     sitemapComparer.ts   Diffing
-    sitemapMerger.ts     Merging
 ```
 
 ## Security

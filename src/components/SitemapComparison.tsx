@@ -5,7 +5,7 @@ import { GitCompare, Upload, Download } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { parseSitemap } from '@/lib/sitemapParser';
-import { compareSitemaps, generateComparisonReport } from '@/lib/sitemapComparer';
+import { compareSitemaps, generateComparisonReport, type ComparisonResult } from '@/lib/sitemapComparer';
 import type { SitemapEntry } from '@/types/sitemap';
 
 export function SitemapComparison() {
@@ -13,7 +13,9 @@ export function SitemapComparison() {
   const [newSitemap, setNewSitemap] = React.useState<SitemapEntry[]>([]);
   const [oldFileName, setOldFileName] = React.useState<string>('');
   const [newFileName, setNewFileName] = React.useState<string>('');
-  const [comparisonResult, setComparisonResult] = React.useState<any>(null);
+  const [comparisonResult, setComparisonResult] =
+    React.useState<ComparisonResult | null>(null);
+  const [fileErrors, setFileErrors] = React.useState<string[]>([]);
 
   const oldFileRef = React.useRef<HTMLInputElement>(null);
   const newFileRef = React.useRef<HTMLInputElement>(null);
@@ -24,12 +26,35 @@ export function SitemapComparison() {
     setName: (name: string) => void
   ) => {
     setName(file.name);
+    // Swapping a file used to leave the previous comparison on screen, so the
+    // counts described one pair of sitemaps while the filenames above described
+    // another, and the report download wrote the stale pair.
+    setComparisonResult(null);
+    setFileErrors([]);
 
     const reader = new FileReader();
     reader.onload = (e) => {
       const content = e.target?.result as string;
       const result = parseSitemap(content);
+
+      if (result.isSitemapIndex) {
+        setEntries([]);
+        setFileErrors([
+          `${file.name} is a sitemap index, not a sitemap. Load it in the Converter tab first, which follows the index, then export the result and compare that.`,
+        ]);
+        return;
+      }
+
+      // Parse errors were being discarded, so an HTML page or a malformed file
+      // looked identical to an empty one.
+      if (result.errors.length > 0) {
+        setFileErrors(result.errors.map((message) => `${file.name}: ${message}`));
+      }
       setEntries(result.entries);
+    };
+    reader.onerror = () => {
+      setEntries([]);
+      setFileErrors([`Could not read ${file.name}. Try selecting it again.`]);
     };
     reader.readAsText(file);
   };
@@ -146,6 +171,26 @@ export function SitemapComparison() {
         >
           Compare Sitemaps
         </Button>
+
+        {(oldSitemap.length === 0 || newSitemap.length === 0) && fileErrors.length === 0 && (
+          <p className="text-sm text-muted-foreground text-center">
+            Load a sitemap on both sides to compare them.
+          </p>
+        )}
+
+        {fileErrors.length > 0 && (
+          <div
+            role="alert"
+            className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm"
+          >
+            <p className="font-medium text-destructive">That file could not be used</p>
+            <ul className="mt-1 list-inside list-disc space-y-1 text-muted-foreground">
+              {fileErrors.map((message) => (
+                <li key={message}>{message}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {comparisonResult && (
           <div className="space-y-4">

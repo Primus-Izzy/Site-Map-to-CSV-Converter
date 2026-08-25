@@ -20,6 +20,36 @@ export interface ComparisonResult {
   };
 }
 
+/**
+ * Key used to decide whether two entries describe the same page.
+ *
+ * Comparing raw loc strings reports a URL as both added and removed when only
+ * its host casing or trailing slash changed, which is noise rather than a real
+ * difference: hostnames are case-insensitive per RFC 3986, and a CMS that starts
+ * emitting trailing slashes would otherwise show every URL on the site as
+ * changed. The path case is preserved, because paths genuinely are case
+ * sensitive on most servers.
+ */
+export function comparisonKey(loc: string): string {
+  try {
+    const url = new URL(loc);
+    url.hostname = url.hostname.toLowerCase();
+    url.protocol = url.protocol.toLowerCase();
+    url.hash = '';
+    if (url.pathname !== '/' && url.pathname.endsWith('/')) {
+      url.pathname = url.pathname.replace(/\/+$/, '');
+    }
+    // Default ports carry no meaning and some generators emit them.
+    if ((url.protocol === 'https:' && url.port === '443') || (url.protocol === 'http:' && url.port === '80')) {
+      url.port = '';
+    }
+    return url.toString();
+  } catch {
+    // Not a parseable URL, so fall back to the raw string rather than dropping it.
+    return loc.trim();
+  }
+}
+
 export function compareSitemaps(
   oldEntries: SitemapEntry[],
   newEntries: SitemapEntry[]
@@ -27,8 +57,8 @@ export function compareSitemaps(
   const oldMap = new Map<string, SitemapEntry>();
   const newMap = new Map<string, SitemapEntry>();
 
-  oldEntries.forEach((entry) => oldMap.set(entry.loc, entry));
-  newEntries.forEach((entry) => newMap.set(entry.loc, entry));
+  oldEntries.forEach((entry) => oldMap.set(comparisonKey(entry.loc), entry));
+  newEntries.forEach((entry) => newMap.set(comparisonKey(entry.loc), entry));
 
   const addedUrls: SitemapEntry[] = [];
   const removedUrls: SitemapEntry[] = [];
@@ -50,7 +80,8 @@ export function compareSitemaps(
       const changes = detectChanges(oldEntry, newEntry);
       if (changes.length > 0) {
         modifiedUrls.push({
-          url,
+          // Report the URL as the new sitemap writes it, not the normalised key.
+          url: newEntry.loc,
           oldEntry,
           newEntry,
           changes,

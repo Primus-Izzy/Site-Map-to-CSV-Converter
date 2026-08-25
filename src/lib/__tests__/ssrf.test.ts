@@ -45,6 +45,29 @@ describe('isBlockedIP', () => {
     }
   });
 
+  it.each([
+    ['2002:7f00:0001::', '6to4 wrapping 127.0.0.1'],
+    ['2002:a9fe:a9fe::', '6to4 wrapping the metadata address'],
+    ['2002:c0a8:0101::', '6to4 wrapping 192.168.1.1'],
+    ['fec0::1', 'deprecated site-local'],
+    ['::ffff:0:127.0.0.1', 'IPv4-translated loopback'],
+    ['fe80::5efe:169.254.169.254', 'ISATAP wrapping the metadata address'],
+    ['2001:db8::200:5efe:10.0.0.1', 'ISATAP wrapping an RFC1918 address'],
+  ])('blocks %s (%s)', (ip) => {
+    expect(isBlockedIP(ip)).toBe(true);
+  });
+
+  it('blocks a Teredo address whose embedded client IPv4 is private', () => {
+    // Teredo hides the client IPv4 in the last 32 bits, bitwise inverted.
+    // ~192.168.1.1 is 63.87.254.254.
+    expect(isBlockedIP('2001:0:0:0:0:0:3f57:fefe')).toBe(true);
+  });
+
+  it('still allows a 6to4 address built from a public IPv4', () => {
+    // 2002:0808:0808:: wraps 8.8.8.8, which is public.
+    expect(isBlockedIP('2002:808:808::')).toBe(false);
+  });
+
   it('allows public IPv6', () => {
     expect(isBlockedIP('2001:4860:4860::8888')).toBe(false);
     expect(isBlockedIP('[2606:4700:4700::1111]')).toBe(false);
