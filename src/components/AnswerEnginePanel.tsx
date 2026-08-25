@@ -1,9 +1,15 @@
 'use client';
 
 import * as React from 'react';
-import { Sparkles } from 'lucide-react';
+import { Download, Sparkles } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { analyzeAnswerEngineSignals } from '@/lib/answerEngineSignals';
+import { Button } from '@/components/ui/button';
+import {
+  answerEngineReportToMarkdown,
+  answerEngineReportToCsv,
+  downloadText,
+} from '@/lib/reportExport';
 import type { SitemapEntry } from '@/types/sitemap';
 
 interface AnswerEnginePanelProps {
@@ -32,7 +38,8 @@ export function AnswerEnginePanel({ entries }: AnswerEnginePanelProps) {
 
   return (
     <section className="space-y-4" aria-labelledby="aeo-heading">
-      <div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
         <div className="flex items-center gap-2">
           <Sparkles className="h-5 w-5 text-primary" aria-hidden="true" />
           <h2 id="aeo-heading" className="text-2xl font-semibold tracking-tight">
@@ -44,6 +51,37 @@ export function AnswerEnginePanel({ entries }: AnswerEnginePanelProps) {
           URLs and metadata, not page content, so these read the shape of your URL set. They cannot
           tell you whether a page will be cited, and nothing here is a model score.
         </p>
+        </div>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              downloadText(
+                answerEngineReportToMarkdown(report),
+                `answer-engine-readiness-${new Date().toISOString().slice(0, 10)}.md`,
+                'text/markdown'
+              )
+            }
+          >
+            <Download className="mr-1 h-3 w-3" aria-hidden="true" />
+            Markdown
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              downloadText(
+                answerEngineReportToCsv(report),
+                `answer-engine-readiness-${new Date().toISOString().slice(0, 10)}.csv`,
+                'text/csv'
+              )
+            }
+          >
+            <Download className="mr-1 h-3 w-3" aria-hidden="true" />
+            CSV
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

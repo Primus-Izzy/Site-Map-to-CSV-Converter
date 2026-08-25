@@ -28,11 +28,24 @@ lastmod values, duplicates, fragments, mixed hostnames and the 50,000 URL cap.
 Every finding names the rule and how many URLs it affects. Checks that would need
 a live crawl are deliberately absent rather than guessed at.
 
+**Report exports.** The validation and AI readiness reports export to Markdown
+and CSV, so a result can go to a developer or a client rather than staying on
+screen. The exported AI readiness file carries its own caveats, so the numbers
+never travel without them.
+
 **AI readiness.** Structural signals relevant to generative and answer engines:
 question-shaped slugs, descriptive slugs, freshness from lastmod, path depth,
 hreflang coverage and image coverage. A sitemap holds URLs and metadata rather
 than page content, so these describe the shape of the URL set. They cannot tell
 you whether a page will be cited, and the interface says so.
+
+**robots.txt cross-check.** Fetch or paste a robots.txt and see which URLs in the
+sitemap it blocks, and by which rule. A URL listed in a sitemap while robots.txt
+forbids its path is a direct contradiction, and Google reports those as excluded.
+Matching follows Google's rules: the most specific rule wins, Allow takes a tie,
+`*` and `$` are honoured, groups are chosen per crawler and never combined, and
+URLs on another host are reported separately because robots.txt is per host.
+Nothing is crawled; the verdict comes from the two files you supply.
 
 **Split.** Break a sitemap over the 50,000 URL protocol limit into parts, or
 separate it by hostname, and generate the sitemap index that ties the parts
@@ -121,6 +134,8 @@ src/
   lib/
     ssrf.ts              Address validation and the safe DNS lookup agent
     sitemapValidator.ts  Protocol and limit checks
+    robotsTxt.ts         robots.txt parsing and per-URL matching
+    reportExport.ts      Markdown and CSV renderings of the reports
     sitemapMerger.ts     Merging and splitting
     answerEngineSignals.ts  Structural GEO/AEO signals
     rateLimit.ts         Upstash-backed limiter with in-memory fallback

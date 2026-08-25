@@ -17,46 +17,37 @@ designed before the app was built, so they are the reference for intended scope.
 | Extended schemas | 16, 17, 20 | image, video, news and hreflang parsed, exported and regenerated |
 | Split into parts | new | By URL count or hostname, with a sitemap index |
 | Text URL lists | 21 | Upload a plain list of URLs, one per line |
+| robots.txt cross-check | 14 | Which sitemap URLs robots.txt blocks, and by which rule |
+| Report exports | new | Validation and AI readiness to Markdown and CSV |
 
 ## Next, in order
 
-**1. robots.txt cross-check.** Paste or fetch a robots.txt and report which URLs
-in the loaded sitemap are blocked by it. A URL that sits in a sitemap while
-robots.txt disallows its path is one of the most common and most costly sitemap
-errors, and it is fully checkable from the two files with no crawling. The fetch
-endpoint already accepts `text/plain`, so the server side needs no change.
-
-**2. Export the validation and AI readiness reports.** Both are screen-only,
-while the converter offers four formats and Compare already writes Markdown.
-Someone running a validation usually needs to hand the result to a developer or
-a client. Markdown and CSV, reusing the existing download helpers.
-
-**3. Reuse a fetched sitemap across tabs.** A sitemap loaded by URL in the
+**1. Reuse a fetched sitemap across tabs.** A sitemap loaded by URL in the
 Converter cannot be used by Compare, Merge or Split without exporting it and
 uploading it again. Offer the already-loaded sitemap as one side of each.
 
-**4. Validator: changefreq against lastmod.** Declaring `daily` on pages whose
+**2. Validator: changefreq against lastmod.** Declaring `daily` on pages whose
 own lastmod is a year old is self-contradicting, and it is visible in the file.
 
-**5. Validator: hreflang reciprocity.** If `/en/x` declares an alternate to
+**3. Validator: hreflang reciprocity.** If `/en/x` declares an alternate to
 `/fr/x`, the entry for `/fr/x` in the same file must point back. Non-reciprocal
 hreflang is the error that actually breaks it in practice, and the data is
 already parsed. Today it is only counted.
 
-**6. URL normaliser.** The validator detects duplicates, fragments, mixed host
+**4. URL normaliser.** The validator detects duplicates, fragments, mixed host
 casing and trailing-slash inconsistency but offers no way to fix them. The
 comparer already has `comparisonKey`, so the normalisation rules exist.
 
-**7. History via localStorage, mockup 13.** Per browser, and the interface has to
+**5. History via localStorage, mockup 13.** Per browser, and the interface has to
 say so rather than implying a synced account.
 
-**8. URL status checking, mockup 08.** The highest value remaining feature and
+**6. URL status checking, mockup 08.** The highest value remaining feature and
 the most dangerous: it turns one action into thousands of outbound requests. It
 must reuse `src/lib/ssrf.ts` for every URL, run under a tighter limit than the
 sitemap fetcher, cap URLs per run, and stream results. Do not build it as a naive
 loop over `fetch`.
 
-**9. Deep XML validation, mockup 14.** Validate against the XSD and report line
+**7. Deep XML validation, mockup 14.** Validate against the XSD and report line
 numbers for malformed markup.
 
 ## Deferred, and why

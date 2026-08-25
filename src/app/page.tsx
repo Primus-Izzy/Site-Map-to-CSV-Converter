@@ -12,6 +12,7 @@ import { SitemapMerger } from '@/components/SitemapMerger';
 import { ValidationReport } from '@/components/ValidationReport';
 import { AnswerEnginePanel } from '@/components/AnswerEnginePanel';
 import { SitemapSplitter } from '@/components/SitemapSplitter';
+import { RobotsCheck } from '@/components/RobotsCheck';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent } from '@/components/ui/card';
@@ -28,6 +29,7 @@ import {
   ShieldCheck,
   Sparkles,
   Scissors,
+  FileSearch,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -147,7 +149,7 @@ export default function Home() {
 
           {/* Tabbed Interface */}
           <Tabs defaultValue="converter" className="w-full">
-            <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 mb-8">
+            <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 lg:grid-cols-9 mb-8">
               <TabsTrigger value="converter">
                 <FileText className="w-4 h-4 mr-2" aria-hidden="true" />
                 Converter
@@ -163,6 +165,10 @@ export default function Home() {
               <TabsTrigger value="answer-engine">
                 <Sparkles className="w-4 h-4 mr-2" aria-hidden="true" />
                 AI Readiness
+              </TabsTrigger>
+              <TabsTrigger value="robots">
+                <FileSearch className="w-4 h-4 mr-2" aria-hidden="true" />
+                robots.txt
               </TabsTrigger>
               <TabsTrigger value="split">
                 <Scissors className="w-4 h-4 mr-2" aria-hidden="true" />
@@ -313,6 +319,18 @@ export default function Home() {
                 <EmptyTab
                   Icon={Sparkles}
                   message="Load a sitemap in the Converter tab to see answer engine signals"
+                />
+              )}
+            </TabsContent>
+
+            {/* robots.txt Tab */}
+            <TabsContent value="robots">
+              {entries.length > 0 ? (
+                <RobotsCheck entries={entries} />
+              ) : (
+                <EmptyTab
+                  Icon={FileSearch}
+                  message="Load a sitemap in the Converter tab to check it against robots.txt"
                 />
               )}
             </TabsContent>

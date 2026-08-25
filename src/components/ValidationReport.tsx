@@ -1,8 +1,14 @@
 'use client';
 
 import * as React from 'react';
-import { AlertTriangle, CheckCircle2, Info, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, Info, XCircle } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import {
+  validationReportToMarkdown,
+  validationReportToCsv,
+  downloadText,
+} from '@/lib/reportExport';
 import { validateSitemap, type Severity } from '@/lib/sitemapValidator';
 import { cn } from '@/lib/utils';
 import type { SitemapEntry } from '@/types/sitemap';
@@ -57,13 +63,42 @@ export function ValidationReport({ entries }: ValidationReportProps) {
             against the sitemaps.org protocol.
           </p>
         </div>
-        <div className="flex gap-2 text-sm">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className={cn('rounded-full px-3 py-1 font-medium', SEVERITY.error.chip)}>
             <span className="tabular">{report.errorCount}</span> errors
           </span>
           <span className={cn('rounded-full px-3 py-1 font-medium', SEVERITY.warning.chip)}>
             <span className="tabular">{report.warningCount}</span> warnings
           </span>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              downloadText(
+                validationReportToMarkdown(report),
+                `validation-report-${new Date().toISOString().slice(0, 10)}.md`,
+                'text/markdown'
+              )
+            }
+          >
+            <Download className="mr-1 h-3 w-3" aria-hidden="true" />
+            Markdown
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={report.findings.length === 0}
+            onClick={() =>
+              downloadText(
+                validationReportToCsv(report),
+                `validation-report-${new Date().toISOString().slice(0, 10)}.csv`,
+                'text/csv'
+              )
+            }
+          >
+            <Download className="mr-1 h-3 w-3" aria-hidden="true" />
+            CSV
+          </Button>
         </div>
       </div>
 
