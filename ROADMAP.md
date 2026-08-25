@@ -23,19 +23,12 @@ designed before the app was built, so they are the reference for intended scope.
 | Cross-tab reuse | new | Compare, Merge and Clean can use the loaded sitemap |
 | changefreq vs lastmod | 14 | Frequency the file itself contradicts |
 | hreflang reciprocity | 20 | Alternates that point one way only |
+| History | 13 | Recent sitemaps in this browser, via localStorage |
+| URL status check | 08 | Sampled, same-host, streamed, tightly limited |
 
 ## Next, in order
 
-**1. History via localStorage, mockup 13.** Per browser, and the interface has to
-say so rather than implying a synced account.
-
-**2. URL status checking, mockup 08.** The highest value remaining feature and
-the most dangerous: it turns one action into thousands of outbound requests. It
-must reuse `src/lib/ssrf.ts` for every URL, run under a tighter limit than the
-sitemap fetcher, cap URLs per run, and stream results. Do not build it as a naive
-loop over `fetch`.
-
-**3. Deep XML validation, mockup 14.** Validate against the XSD and report line
+**1. Deep XML validation, mockup 14.** Validate against the XSD and report line
 numbers for malformed markup.
 
 ## Deferred, and why
@@ -55,6 +48,16 @@ entry plus SQLite. Not possible on a stateless serverless deployment.
 **API access with keys, mockup 11.** Needs authentication, key issuance, per key
 quotas and usage accounting. The rate limiter in `src/lib/rateLimit.ts` is per
 IP and would need to become per key.
+
+## Known limits of what shipped
+
+The status check samples 50 same-host URLs per run. That is a deliberate ceiling,
+not an oversight: every URL is a real outbound request, and a higher ceiling turns
+the deployment into a more useful amplifier for someone else. A clean sample is
+encouraging, not proof the whole sitemap is healthy, and the interface says so.
+
+History is per browser. There is no account, so it does not survive clearing site
+data and does not follow anyone to another device.
 
 ## Principles for anything added here
 

@@ -14,6 +14,8 @@ import { AnswerEnginePanel } from '@/components/AnswerEnginePanel';
 import { SitemapSplitter } from '@/components/SitemapSplitter';
 import { RobotsCheck } from '@/components/RobotsCheck';
 import { UrlNormalizerPanel } from '@/components/UrlNormalizerPanel';
+import { HistoryPanel } from '@/components/HistoryPanel';
+import { UrlStatusCheck } from '@/components/UrlStatusCheck';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent } from '@/components/ui/card';
@@ -32,6 +34,8 @@ import {
   Scissors,
   FileSearch,
   Wand2,
+  Clock,
+  Activity,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -162,7 +166,7 @@ export default function Home() {
 
           {/* Tabbed Interface */}
           <Tabs defaultValue="converter" className="w-full">
-            <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 lg:grid-cols-10 mb-8">
+            <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 lg:grid-cols-12 mb-8">
               <TabsTrigger value="converter">
                 <FileText className="w-4 h-4 mr-2" aria-hidden="true" />
                 Converter
@@ -179,6 +183,10 @@ export default function Home() {
                 <Sparkles className="w-4 h-4 mr-2" aria-hidden="true" />
                 AI Readiness
               </TabsTrigger>
+              <TabsTrigger value="status">
+                <Activity className="w-4 h-4 mr-2" aria-hidden="true" />
+                Status
+              </TabsTrigger>
               <TabsTrigger value="robots">
                 <FileSearch className="w-4 h-4 mr-2" aria-hidden="true" />
                 robots.txt
@@ -190,6 +198,10 @@ export default function Home() {
               <TabsTrigger value="split">
                 <Scissors className="w-4 h-4 mr-2" aria-hidden="true" />
                 Split
+              </TabsTrigger>
+              <TabsTrigger value="history">
+                <Clock className="w-4 h-4 mr-2" aria-hidden="true" />
+                History
               </TabsTrigger>
               <TabsTrigger value="csv-to-sitemap">
                 <Repeat className="w-4 h-4 mr-2" aria-hidden="true" />
@@ -340,6 +352,18 @@ export default function Home() {
               )}
             </TabsContent>
 
+            {/* Status Tab */}
+            <TabsContent value="status">
+              {entries.length > 0 ? (
+                <UrlStatusCheck entries={entries} />
+              ) : (
+                <EmptyTab
+                  Icon={Activity}
+                  message="Load a sitemap in the Converter tab to check its URLs respond"
+                />
+              )}
+            </TabsContent>
+
             {/* robots.txt Tab */}
             <TabsContent value="robots">
               {entries.length > 0 ? (
@@ -381,6 +405,22 @@ export default function Home() {
                   message="Load a sitemap in the Converter tab to split it into parts"
                 />
               )}
+            </TabsContent>
+
+            {/* History Tab */}
+            <TabsContent value="history">
+              <HistoryPanel
+                entries={entries}
+                totalUrls={totalUrls}
+                label={sourceLabel}
+                onRestore={(restored, restoredLabel) => {
+                  setEntries(restored);
+                  setTotalUrls(restored.length);
+                  setSourceLabel(restoredLabel);
+                  setErrors([]);
+                  setPartial(undefined);
+                }}
+              />
             </TabsContent>
 
             {/* CSV to Sitemap Tab */}

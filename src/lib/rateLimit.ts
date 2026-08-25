@@ -35,6 +35,15 @@ const TRUSTED_IP_HEADER = (process.env.RATE_LIMIT_TRUSTED_HEADER || 'x-forwarded
   .trim()
   .toLowerCase();
 
+export interface LimitPolicy {
+  /** Requests allowed per window. */
+  max: number;
+  /** Window length in seconds. */
+  windowSeconds: number;
+  /** Namespace, so one endpoint's budget cannot be spent by another. */
+  bucket: string;
+}
+
 export interface RateLimitResult {
   success: boolean;
   limit: number;
@@ -87,37 +96,41 @@ function pruneExpired(now: number): void {
   }
 }
 
-function limitInMemory(identifier: string): RateLimitResult {
+function limitInMemory(identifier: string, policy: LimitPolicy): RateLimitResult {
   const now = Date.now();
   pruneExpired(now);
 
-  const existing = counters.get(identifier);
+  const key = `${policy.bucket}:${identifier}`;
+  const existing = counters.get(key);
   if (!existing || existing.expiresAt <= now) {
-    const expiresAt = now + WINDOW_SECONDS * 1000;
+    const expiresAt = now + policy.windowSeconds * 1000;
     // Delete before set so a refreshed window moves to the end of the map's
     // insertion order, which is what makes oldest-first eviction meaningful.
-    if (existing) counters.delete(identifier);
-    counters.set(identifier, { count: 1, expiresAt });
+    if (existing) counters.delete(key);
+    counters.set(key, { count: 1, expiresAt });
     return {
       success: true,
-      limit: MAX_REQUESTS,
-      remaining: MAX_REQUESTS - 1,
-      resetSeconds: WINDOW_SECONDS,
+      limit: policy.max,
+      remaining: policy.max - 1,
+      resetSeconds: policy.windowSeconds,
     };
   }
 
   existing.count += 1;
   const resetSeconds = Math.max(1, Math.ceil((existing.expiresAt - now) / 1000));
   return {
-    success: existing.count <= MAX_REQUESTS,
-    limit: MAX_REQUESTS,
-    remaining: Math.max(0, MAX_REQUESTS - existing.count),
+    success: existing.count <= policy.max,
+    limit: policy.max,
+    remaining: Math.max(0, policy.max - existing.count),
     resetSeconds,
   };
 }
 
-async function limitWithUpstash(identifier: string): Promise<RateLimitResult> {
-  const key = `ratelimit:${identifier}`;
+async function limitWithUpstash(
+  identifier: string,
+  policy: LimitPolicy
+): Promise<RateLimitResult> {
+  const key = `ratelimit:${policy.bucket}:${identifier}`;
 
   // INCR then set the TTL on first hit, in one pipelined round trip.
   // checkRateLimit runs before anything else in the request, so a hung limiter
@@ -130,7 +143,7 @@ async function limitWithUpstash(identifier: string): Promise<RateLimitResult> {
     },
     body: JSON.stringify([
       ['INCR', key],
-      ['EXPIRE', key, String(WINDOW_SECONDS), 'NX'],
+      ['EXPIRE', key, String(policy.windowSeconds), 'NX'],
       ['TTL', key],
     ]),
     cache: 'no-store',
@@ -157,26 +170,47 @@ async function limitWithUpstash(identifier: string): Promise<RateLimitResult> {
   }
 
   const count = rawCount;
-  const ttl = Number(payload[2]?.result ?? WINDOW_SECONDS);
+  const ttl = Number(payload[2]?.result ?? policy.windowSeconds);
 
   return {
-    success: count <= MAX_REQUESTS,
-    limit: MAX_REQUESTS,
-    remaining: Math.max(0, MAX_REQUESTS - count),
-    resetSeconds: ttl > 0 ? ttl : WINDOW_SECONDS,
+    success: count <= policy.max,
+    limit: policy.max,
+    remaining: Math.max(0, policy.max - count),
+    resetSeconds: ttl > 0 ? ttl : policy.windowSeconds,
   };
 }
 
-export async function checkRateLimit(identifier: string): Promise<RateLimitResult> {
+/** Default policy for the sitemap fetch endpoint. */
+export const FETCH_POLICY: LimitPolicy = {
+  max: MAX_REQUESTS,
+  windowSeconds: WINDOW_SECONDS,
+  bucket: 'fetch',
+};
+
+/**
+ * Policy for URL status checking. One request there fans out into many outbound
+ * requests, so its budget is far smaller and kept in its own bucket: spending
+ * the fetch allowance must not buy status checks, or the other way round.
+ */
+export const URL_CHECK_POLICY: LimitPolicy = {
+  max: parseInt(process.env.RATE_LIMIT_URL_CHECK_MAX || '4', 10),
+  windowSeconds: parseInt(process.env.RATE_LIMIT_URL_CHECK_WINDOW || '60', 10),
+  bucket: 'urlcheck',
+};
+
+export async function checkRateLimit(
+  identifier: string,
+  policy: LimitPolicy = FETCH_POLICY
+): Promise<RateLimitResult> {
   if (UPSTASH_URL && UPSTASH_TOKEN) {
     try {
-      return await limitWithUpstash(identifier);
+      return await limitWithUpstash(identifier, policy);
     } catch (error) {
       // A limiter outage must not take the endpoint down; degrade to the local window.
       console.error('Rate limit backend unavailable, falling back to in-memory:', error);
     }
   }
-  return limitInMemory(identifier);
+  return limitInMemory(identifier, policy);
 }
 
 /**

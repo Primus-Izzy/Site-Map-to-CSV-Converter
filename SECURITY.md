@@ -91,6 +91,38 @@ errors arrive inside an HTTP 200 body, so per-command failures are inspected
 rather than assumed absent; a failing counter falls back to the in-memory window
 instead of silently letting every request through.
 
+## URL status checking
+
+`POST /api/check-urls` turns one request into one outbound request per URL, which
+makes it the most dangerous surface in the app: uncontained, it is a traffic
+amplifier aimed at whatever host a caller names. Six things bound it.
+
+Every URL runs through the same `validateUrl` and safe-lookup agents as the
+sitemap fetcher, individually, and again on every redirect hop.
+
+All URLs in one request must share a hostname, checked against the first, and a
+redirect that leaves that host is reported rather than followed. Without this the
+endpoint would send traffic to fifty unrelated domains for a stranger.
+
+There is a server-enforced cap on URLs per request (`URL_CHECK_MAX_URLS`, 50 by
+default). The client sends a sample; the server does not trust it.
+
+The endpoint has its own rate-limit bucket (`RATE_LIMIT_URL_CHECK_MAX`, 4 per
+minute by default) rather than sharing the fetch budget, so an allowance spent on
+one cannot buy the other.
+
+Concurrency is low (3) and each URL has a short timeout (8s).
+
+Requests use HEAD, falling back to a ranged GET only on 405 or 501, which mean the
+server dislikes the method rather than that the page is missing.
+
+Results stream back as newline-delimited JSON, so a run cannot silently hold a
+connection open while buffering.
+
+Raising any of these limits raises how much traffic a stranger can direct at a
+third party through your deployment. That is the trade being made, and it should
+be made deliberately.
+
 ## Resource limits
 
 - Request bodies must be JSON; URLs longer than 2048 characters are rejected.

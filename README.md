@@ -49,6 +49,17 @@ Matching follows Google's rules: the most specific rule wins, Allow takes a tie,
 URLs on another host are reported separately because robots.txt is per host.
 Nothing is crawled; the verdict comes from the two files you supply.
 
+**URL status check.** Requests a sample of the sitemap's URLs and reports what
+each server returns, so dead links and redirect chains show up before a crawler
+finds them. Deliberately limited: 50 URLs per run, one hostname at a time, low
+concurrency, and its own tight rate limit, because every URL becomes a real
+outbound request. It is a sample check rather than a crawler, and the interface
+says so.
+
+**History.** Keeps recent sitemaps in this browser using localStorage. There is
+no account and nothing is uploaded, so they do not follow you to another device
+and the interface states that plainly.
+
 **Clean up URLs.** Eight opt-in rules that fix what the validator reports:
 fragments, default ports, tracking parameters, query ordering, trailing slashes,
 http to https, and the duplicates those collapse into. Every rewrite is listed
@@ -138,6 +149,7 @@ public deployment. A free Upstash database is enough.
 src/
   app/
     api/fetch-sitemap/   Server-side fetch with SSRF protection and rate limiting
+    api/check-urls/      Status checking, streamed, tightly limited
     api/health/          Health probe
     page.tsx             Tabbed UI
   components/            React components, shadcn-style primitives in ui/
@@ -146,6 +158,7 @@ src/
     sitemapValidator.ts  Protocol and limit checks
     robotsTxt.ts         robots.txt parsing and per-URL matching
     urlNormalizer.ts     Opt-in URL clean-up rules
+    history.ts           localStorage-backed recent sitemaps
     reportExport.ts      Markdown and CSV renderings of the reports
     sitemapMerger.ts     Merging and splitting
     answerEngineSignals.ts  Structural GEO/AEO signals
