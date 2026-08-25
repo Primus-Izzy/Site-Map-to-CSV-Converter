@@ -8,7 +8,12 @@ import { parseSitemap } from '@/lib/sitemapParser';
 import { compareSitemaps, generateComparisonReport, type ComparisonResult } from '@/lib/sitemapComparer';
 import type { SitemapEntry } from '@/types/sitemap';
 
-export function SitemapComparison() {
+interface SitemapComparisonProps {
+  /** The sitemap already loaded in the Converter tab, if any. */
+  loaded?: { entries: SitemapEntry[]; label: string };
+}
+
+export function SitemapComparison({ loaded }: SitemapComparisonProps = {}) {
   const [oldSitemap, setOldSitemap] = React.useState<SitemapEntry[]>([]);
   const [newSitemap, setNewSitemap] = React.useState<SitemapEntry[]>([]);
   const [oldFileName, setOldFileName] = React.useState<string>('');
@@ -111,13 +116,28 @@ export function SitemapComparison() {
               size="sm"
               className="w-full"
             >
-              <Upload className="w-4 h-4 mr-2" />
+              <Upload className="w-4 h-4 mr-2" aria-hidden="true" />
               Upload Old Sitemap
             </Button>
+            {loaded && loaded.entries.length > 0 && (
+              <Button
+                onClick={() => {
+                  setOldSitemap(loaded.entries);
+                  setOldFileName(loaded.label);
+                  setComparisonResult(null);
+                  setFileErrors([]);
+                }}
+                variant="ghost"
+                size="sm"
+                className="w-full"
+              >
+                Use the loaded sitemap ({loaded.entries.length.toLocaleString()} URLs)
+              </Button>
+            )}
             <input
               ref={oldFileRef}
               type="file"
-              accept=".xml"
+              accept=".xml,.txt"
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) handleFileUpload(file, setOldSitemap, setOldFileName);
@@ -147,13 +167,28 @@ export function SitemapComparison() {
               size="sm"
               className="w-full"
             >
-              <Upload className="w-4 h-4 mr-2" />
+              <Upload className="w-4 h-4 mr-2" aria-hidden="true" />
               Upload New Sitemap
             </Button>
+            {loaded && loaded.entries.length > 0 && (
+              <Button
+                onClick={() => {
+                  setNewSitemap(loaded.entries);
+                  setNewFileName(loaded.label);
+                  setComparisonResult(null);
+                  setFileErrors([]);
+                }}
+                variant="ghost"
+                size="sm"
+                className="w-full"
+              >
+                Use the loaded sitemap ({loaded.entries.length.toLocaleString()} URLs)
+              </Button>
+            )}
             <input
               ref={newFileRef}
               type="file"
-              accept=".xml"
+              accept=".xml,.txt"
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) handleFileUpload(file, setNewSitemap, setNewFileName);

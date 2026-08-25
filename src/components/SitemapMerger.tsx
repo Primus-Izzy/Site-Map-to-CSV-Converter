@@ -14,7 +14,12 @@ interface SitemapFile {
   entries: SitemapEntry[];
 }
 
-export function SitemapMerger() {
+interface SitemapMergerProps {
+  /** The sitemap already loaded in the Converter tab, if any. */
+  loaded?: { entries: SitemapEntry[]; label: string };
+}
+
+export function SitemapMerger({ loaded }: SitemapMergerProps = {}) {
   const [sitemaps, setSitemaps] = React.useState<SitemapFile[]>([]);
   const [mergeResult, setMergeResult] = React.useState<MergeResult | null>(null);
   const [fileErrors, setFileErrors] = React.useState<string[]>([]);
@@ -127,10 +132,26 @@ export function SitemapMerger() {
             <Upload className="w-4 h-4 mr-2" />
             Add Sitemap Files
           </Button>
+          {loaded && loaded.entries.length > 0 && (
+            <Button
+              variant="ghost"
+              className="w-full"
+              onClick={() => {
+                setSitemaps((prev) =>
+                  prev.some((entry) => entry.name === loaded.label)
+                    ? prev
+                    : [...prev, { name: loaded.label, entries: loaded.entries }]
+                );
+                setFileErrors([]);
+              }}
+            >
+              Add the loaded sitemap ({loaded.entries.length.toLocaleString()} URLs)
+            </Button>
+          )}
           <input
             ref={fileInputRef}
             type="file"
-            accept=".xml"
+            accept=".xml,.txt"
             multiple
             onChange={handleFileUpload}
             className="hidden"

@@ -67,6 +67,25 @@ export function validateSitemap(entries: SitemapEntry[]): ValidationReport {
   let priorityUsed = 0;
   let lastmodPresent = 0;
 
+  // changefreq that contradicts the entry's own lastmod.
+  const staleFrequent = bucket();
+  // hreflang declared in one direction only.
+  const oneWayHreflang = bucket();
+
+  const FREQUENT = new Set(['always', 'hourly', 'daily']);
+  const now = Date.now();
+  const NINETY_DAYS = 90 * 24 * 60 * 60 * 1000;
+
+  // Reciprocity needs the whole set, so alternates are indexed on a first pass.
+  const alternatesByUrl = new Map<string, Set<string>>();
+  const presentUrls = new Set<string>();
+  for (const entry of entries) {
+    presentUrls.add(entry.loc);
+    if (entry.alternates && entry.alternates.length > 0) {
+      alternatesByUrl.set(entry.loc, new Set(entry.alternates.map((a) => a.href)));
+    }
+  }
+
   for (const entry of entries) {
     const loc = entry.loc;
 
@@ -98,6 +117,27 @@ export function validateSitemap(entries: SitemapEntry[]): ValidationReport {
     if (entry.priority !== undefined) {
       priorityUsed++;
       distinctPriorities.add(entry.priority);
+    }
+
+    // A page claiming hourly or daily change whose own lastmod is months old is
+    // contradicting itself, and the contradiction is visible in this one file.
+    if (entry.changefreq && FREQUENT.has(entry.changefreq) && entry.lastmod) {
+      const when = new Date(entry.lastmod).getTime();
+      if (!Number.isNaN(when) && now - when > NINETY_DAYS) {
+        add(staleFrequent, loc);
+      }
+    }
+
+    // hreflang has to point both ways. If A names B as an alternate and B is in
+    // this sitemap, B must name A back, otherwise the pair is ignored.
+    for (const alternate of entry.alternates ?? []) {
+      if (alternate.href === entry.loc) continue; // self-reference is allowed
+      if (!presentUrls.has(alternate.href)) continue; // the target is elsewhere
+      const back = alternatesByUrl.get(alternate.href);
+      if (!back || !back.has(entry.loc)) {
+        add(oneWayHreflang, `${entry.loc} -> ${alternate.href}`);
+        break;
+      }
     }
   }
 
@@ -174,6 +214,24 @@ export function validateSitemap(entries: SitemapEntry[]): ValidationReport {
     withFragment,
     `${withFragment.count} URLs include a # fragment.`,
     'Crawlers discard the fragment, so these collapse into duplicates of the base URL.'
+  );
+
+  push(
+    'stale-frequent-changefreq',
+    'warning',
+    'changefreq contradicts the entry lastmod',
+    staleFrequent,
+    `${staleFrequent.count} URLs claim they change hourly or daily but were last modified over 90 days ago.`,
+    'A frequency the file itself contradicts is worse than none. It is one of the reasons Google stopped trusting changefreq, and it costs crawl budget on pages that have not moved.'
+  );
+
+  push(
+    'one-way-hreflang',
+    'error',
+    'hreflang declared in one direction only',
+    oneWayHreflang,
+    `${oneWayHreflang.count} hreflang pairs are not reciprocal.`,
+    'hreflang only works when both pages name each other. Where the return link is missing, search engines discard the annotation entirely, so the alternate is not just weakened, it is ignored.'
   );
 
   push(

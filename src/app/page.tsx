@@ -13,6 +13,7 @@ import { ValidationReport } from '@/components/ValidationReport';
 import { AnswerEnginePanel } from '@/components/AnswerEnginePanel';
 import { SitemapSplitter } from '@/components/SitemapSplitter';
 import { RobotsCheck } from '@/components/RobotsCheck';
+import { UrlNormalizerPanel } from '@/components/UrlNormalizerPanel';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent } from '@/components/ui/card';
@@ -30,6 +31,7 @@ import {
   Sparkles,
   Scissors,
   FileSearch,
+  Wand2,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -62,6 +64,15 @@ export default function Home() {
     waitingSeconds: 0,
   });
   const [partial, setPartial] = React.useState<ParseResult['partial']>(undefined);
+  const [sourceLabel, setSourceLabel] = React.useState('');
+
+  // Compare, Merge and Split take uploads. Handing them what is already loaded
+  // saves an export-and-reupload round trip, which was the only way to use a
+  // sitemap fetched by URL.
+  const loaded = React.useMemo(
+    () => ({ entries, label: sourceLabel || 'Loaded sitemap' }),
+    [entries, sourceLabel]
+  );
 
   const handleParseResult = async (result: ParseResult) => {
     setErrors(result.errors);
@@ -101,6 +112,7 @@ export default function Home() {
     setPartial(undefined);
 
     try {
+      setSourceLabel(filename);
       const result = parseSitemapFile(content, filename);
       await handleParseResult(result);
     } catch (error) {
@@ -118,6 +130,7 @@ export default function Home() {
     setPartial(undefined);
 
     try {
+      setSourceLabel(url);
       const result = await fetchAndParseSitemap(url);
       await handleParseResult(result);
     } catch (error) {
@@ -149,7 +162,7 @@ export default function Home() {
 
           {/* Tabbed Interface */}
           <Tabs defaultValue="converter" className="w-full">
-            <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 lg:grid-cols-9 mb-8">
+            <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 lg:grid-cols-10 mb-8">
               <TabsTrigger value="converter">
                 <FileText className="w-4 h-4 mr-2" aria-hidden="true" />
                 Converter
@@ -169,6 +182,10 @@ export default function Home() {
               <TabsTrigger value="robots">
                 <FileSearch className="w-4 h-4 mr-2" aria-hidden="true" />
                 robots.txt
+              </TabsTrigger>
+              <TabsTrigger value="clean">
+                <Wand2 className="w-4 h-4 mr-2" aria-hidden="true" />
+                Clean
               </TabsTrigger>
               <TabsTrigger value="split">
                 <Scissors className="w-4 h-4 mr-2" aria-hidden="true" />
@@ -335,6 +352,25 @@ export default function Home() {
               )}
             </TabsContent>
 
+            {/* Clean Tab */}
+            <TabsContent value="clean">
+              {entries.length > 0 ? (
+                <UrlNormalizerPanel
+                  entries={entries}
+                  onApply={(cleaned) => {
+                    setEntries(cleaned);
+                    setTotalUrls(cleaned.length);
+                    setSourceLabel((prev) => `${prev || 'sitemap'} (cleaned)`);
+                  }}
+                />
+              ) : (
+                <EmptyTab
+                  Icon={Wand2}
+                  message="Load a sitemap in the Converter tab to clean up its URLs"
+                />
+              )}
+            </TabsContent>
+
             {/* Split Tab */}
             <TabsContent value="split">
               {entries.length > 0 ? (
@@ -354,12 +390,12 @@ export default function Home() {
 
             {/* Compare Tab */}
             <TabsContent value="compare">
-              <SitemapComparison />
+              <SitemapComparison loaded={loaded} />
             </TabsContent>
 
             {/* Merge Tab */}
             <TabsContent value="merge">
-              <SitemapMerger />
+              <SitemapMerger loaded={loaded} />
             </TabsContent>
           </Tabs>
 

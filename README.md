@@ -24,7 +24,9 @@ and `https` URLs are accepted.
 
 **Validate.** Checks the file against the sitemaps.org protocol and Google's
 limits: relative URLs, unescaped spaces, URLs over 2,048 characters, malformed
-lastmod values, duplicates, fragments, mixed hostnames and the 50,000 URL cap.
+lastmod values, duplicates, fragments, mixed hostnames, the 50,000 URL cap,
+`changefreq` that the entry's own `lastmod` contradicts, and hreflang declared in
+one direction only.
 Every finding names the rule and how many URLs it affects. Checks that would need
 a live crawl are deliberately absent rather than guessed at.
 
@@ -46,6 +48,14 @@ Matching follows Google's rules: the most specific rule wins, Allow takes a tie,
 `*` and `$` are honoured, groups are chosen per crawler and never combined, and
 URLs on another host are reported separately because robots.txt is per host.
 Nothing is crawled; the verdict comes from the two files you supply.
+
+**Clean up URLs.** Eight opt-in rules that fix what the validator reports:
+fragments, default ports, tracking parameters, query ordering, trailing slashes,
+http to https, and the duplicates those collapse into. Every rewrite is listed
+with a before, after and reason, and the original file is untouched. Two rules
+are off by default and marked, because only the site owner knows whether
+`/page` and `/page/` are the same page, or whether every URL really serves https.
+The cleaned set can be carried into the other tabs or exported.
 
 **Split.** Break a sitemap over the 50,000 URL protocol limit into parts, or
 separate it by hostname, and generate the sitemap index that ties the parts
@@ -135,6 +145,7 @@ src/
     ssrf.ts              Address validation and the safe DNS lookup agent
     sitemapValidator.ts  Protocol and limit checks
     robotsTxt.ts         robots.txt parsing and per-URL matching
+    urlNormalizer.ts     Opt-in URL clean-up rules
     reportExport.ts      Markdown and CSV renderings of the reports
     sitemapMerger.ts     Merging and splitting
     answerEngineSignals.ts  Structural GEO/AEO signals

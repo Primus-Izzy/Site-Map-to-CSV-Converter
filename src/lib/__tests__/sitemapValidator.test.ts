@@ -88,6 +88,98 @@ describe('validateSitemap', () => {
     expect(finding?.samples.length).toBeLessThanOrEqual(5);
   });
 
+  it('flags changefreq that the entry own lastmod contradicts', () => {
+    const old = new Date();
+    old.setFullYear(old.getFullYear() - 2);
+    const finding = find(
+      [{ loc: 'https://example.com/a', changefreq: 'daily', lastmod: old.toISOString() }],
+      'stale-frequent-changefreq'
+    );
+    expect(finding?.severity).toBe('warning');
+    expect(finding?.count).toBe(1);
+  });
+
+  it('does not flag a frequent changefreq on a recently modified page', () => {
+    const finding = find(
+      [{ loc: 'https://example.com/a', changefreq: 'daily', lastmod: new Date().toISOString() }],
+      'stale-frequent-changefreq'
+    );
+    expect(finding).toBeUndefined();
+  });
+
+  it('does not flag a slow changefreq on an old page, which is consistent', () => {
+    const old = new Date();
+    old.setFullYear(old.getFullYear() - 2);
+    expect(
+      find(
+        [{ loc: 'https://example.com/a', changefreq: 'yearly', lastmod: old.toISOString() }],
+        'stale-frequent-changefreq'
+      )
+    ).toBeUndefined();
+  });
+
+  it('flags hreflang that points one way only', () => {
+    const finding = find(
+      [
+        {
+          loc: 'https://example.com/en/x',
+          alternates: [{ hreflang: 'fr', href: 'https://example.com/fr/x' }],
+        },
+        { loc: 'https://example.com/fr/x' },
+      ],
+      'one-way-hreflang'
+    );
+    expect(finding?.severity).toBe('error');
+    expect(finding?.count).toBe(1);
+  });
+
+  it('accepts reciprocal hreflang', () => {
+    expect(
+      find(
+        [
+          {
+            loc: 'https://example.com/en/x',
+            alternates: [{ hreflang: 'fr', href: 'https://example.com/fr/x' }],
+          },
+          {
+            loc: 'https://example.com/fr/x',
+            alternates: [{ hreflang: 'en', href: 'https://example.com/en/x' }],
+          },
+        ],
+        'one-way-hreflang'
+      )
+    ).toBeUndefined();
+  });
+
+  it('ignores an alternate whose target is not in this sitemap', () => {
+    // The return link may legitimately live in another file, so this is not an error.
+    expect(
+      find(
+        [
+          {
+            loc: 'https://example.com/en/x',
+            alternates: [{ hreflang: 'fr', href: 'https://other.example/fr/x' }],
+          },
+        ],
+        'one-way-hreflang'
+      )
+    ).toBeUndefined();
+  });
+
+  it('allows a self-referencing alternate, which is recommended practice', () => {
+    expect(
+      find(
+        [
+          {
+            loc: 'https://example.com/en/x',
+            alternates: [{ hreflang: 'en', href: 'https://example.com/en/x' }],
+          },
+        ],
+        'one-way-hreflang'
+      )
+    ).toBeUndefined();
+  });
+
   it('handles an empty sitemap without throwing', () => {
     const report = validateSitemap([]);
     expect(report.checkedUrls).toBe(0);
