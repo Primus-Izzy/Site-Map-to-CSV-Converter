@@ -35,3 +35,6 @@ next-env.d.ts
 
 # local editor/agent settings
 .claude/settings.local.json
+
+# local build and test logs
+*.log
