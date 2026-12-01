@@ -37,14 +37,25 @@ export interface HistorySummary {
   truncated: boolean;
 }
 
-function isBrowser(): boolean {
-  return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
+/**
+ * The storage object, or null where there is none. Merely reading
+ * `window.localStorage` throws a SecurityError when the browser blocks site
+ * data, so the access itself has to sit inside the try.
+ */
+function getStorage(): Storage | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    return window.localStorage ?? null;
+  } catch {
+    return null;
+  }
 }
 
 function readAll(): HistoryRecord[] {
-  if (!isBrowser()) return [];
+  const storage = getStorage();
+  if (!storage) return [];
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = storage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -63,24 +74,21 @@ function readAll(): HistoryRecord[] {
 }
 
 function writeAll(records: HistoryRecord[]): boolean {
-  if (!isBrowser()) return false;
+  const storage = getStorage();
+  if (!storage) return false;
 
   let attempt = [...records];
-  // Quota is shared with everything else on the origin, so give up space rather
-  // than failing the save outright.
+  // Quota is shared with everything else on the origin, so give up the oldest
+  // records rather than failing the save outright.
   for (let i = 0; i < MAX_RECORDS; i++) {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(attempt));
+      storage.setItem(STORAGE_KEY, JSON.stringify(attempt));
       return true;
     } catch {
-      if (attempt.length <= 1) {
-        try {
-          window.localStorage.removeItem(STORAGE_KEY);
-        } catch {
-          // Nothing further to try.
-        }
-        return false;
-      }
+      // A failed setItem leaves the previous value in place. When even the
+      // newest record cannot fit on its own, stop there: removing the key here
+      // used to wipe every sitemap saved earlier because one new one was big.
+      if (attempt.length <= 1) return false;
       attempt = attempt.slice(0, -1);
     }
   }
@@ -115,7 +123,13 @@ export function saveToHistory(
   totalUrls: number,
   now: Date = new Date()
 ): SaveResult {
-  if (!isBrowser()) return { saved: false, truncated: false, reason: 'No browser storage' };
+  if (!getStorage()) {
+    return {
+      saved: false,
+      truncated: false,
+      reason: 'This browser is not allowing this site to store anything.',
+    };
+  }
   if (entries.length === 0) return { saved: false, truncated: false, reason: 'Nothing to save' };
 
   const truncated = entries.length > MAX_ENTRIES_PER_RECORD;
@@ -146,9 +160,10 @@ export function removeFromHistory(id: string): void {
 }
 
 export function clearHistory(): void {
-  if (!isBrowser()) return;
+  const storage = getStorage();
+  if (!storage) return;
   try {
-    window.localStorage.removeItem(STORAGE_KEY);
+    storage.removeItem(STORAGE_KEY);
   } catch {
     // Nothing to do: the value is already unreachable.
   }

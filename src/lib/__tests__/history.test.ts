@@ -102,6 +102,36 @@ describe('storage limits', () => {
     expect(result.saved).toBe(false);
     expect(result.reason).toContain('storage');
   });
+
+  it('keeps the existing history when one new record is too big to store', () => {
+    // Regression: a record that could not fit even on its own used to make the
+    // writer remove the storage key, erasing every sitemap saved before it.
+    saveToHistory('first.xml', make(3, 'first'), 3);
+    saveToHistory('second.xml', make(3, 'second'), 3);
+    const before = listHistory().map((r) => r.label);
+    storage.quotaBytes = JSON.stringify(before).length + 2000;
+
+    const result = saveToHistory('huge.xml', make(4000, 'huge'), 4000);
+
+    expect(result.saved).toBe(false);
+    expect(listHistory().map((r) => r.label)).toEqual(['second.xml', 'first.xml']);
+  });
+
+  it('degrades to "not saved" when the browser blocks storage access outright', () => {
+    // With site data blocked, merely reading window.localStorage throws.
+    vi.stubGlobal('window', {
+      get localStorage(): Storage {
+        throw new DOMException('Access is denied for this document.', 'SecurityError');
+      },
+    });
+
+    expect(listHistory()).toEqual([]);
+    const result = saveToHistory('blocked.xml', make(2), 2);
+    expect(result.saved).toBe(false);
+    expect(result.reason).toMatch(/not allowing this site to store/);
+    expect(() => clearHistory()).not.toThrow();
+    expect(() => removeFromHistory('x')).not.toThrow();
+  });
 });
 
 describe('reading and removing', () => {
