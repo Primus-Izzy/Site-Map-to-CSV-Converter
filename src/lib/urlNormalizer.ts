@@ -1,4 +1,5 @@
 import type { SitemapEntry } from '@/types/sitemap';
+import { rawHostHasUppercase, rawDefaultPort } from '@/lib/urlParts';
 
 /*
  * Mechanical clean-up of a URL set.
@@ -71,32 +72,6 @@ const TRACKING_PARAMS = [
 
 const isTracking = (name: string) => TRACKING_PARAMS.some((pattern) => pattern.test(name));
 
-/**
- * True when the authority in the ORIGINAL string carried uppercase letters.
- * Read by position rather than by searching for the parsed hostname, because
- * the parser has already lowercased it and so it will not be found.
- */
-function rawAuthorityHasUppercase(loc: string): boolean {
-  const schemeEnd = loc.indexOf('://');
-  if (schemeEnd === -1) return false;
-  const authorityStart = schemeEnd + 3;
-
-  let authorityEnd = loc.length;
-  for (let i = authorityStart; i < loc.length; i++) {
-    const char = loc[i];
-    if (char === '/' || char === '?' || char === '#') {
-      authorityEnd = i;
-      break;
-    }
-  }
-
-  // Userinfo is stripped elsewhere and its case is significant, so only the
-  // host portion after any '@' is considered.
-  const authority = loc.slice(authorityStart, authorityEnd);
-  const host = authority.slice(authority.lastIndexOf('@') + 1);
-  return /[A-Z]/.test(host);
-}
-
 export interface NormalizeChange {
   from: string;
   to: string;
@@ -105,10 +80,41 @@ export interface NormalizeChange {
 
 export interface NormalizeResult {
   entries: SitemapEntry[];
+  /** The first MAX_LISTED_CHANGES rewrites, for display. */
   changed: NormalizeChange[];
+  /** Every rewrite, including those beyond the displayed list. */
+  changedCount: number;
   duplicatesRemoved: number;
   /** Entries left untouched because they could not be parsed as URLs. */
   unparseable: string[];
+}
+
+const MAX_LISTED_CHANGES = 500;
+
+/** Applies `edit` to the host-and-port part of the URL exactly as written. */
+function editRawAuthority(loc: string, edit: (hostAndPort: string) => string): string {
+  const schemeEnd = loc.indexOf('://');
+  if (schemeEnd === -1) return loc;
+  const start = schemeEnd + 3;
+  let end = loc.length;
+  for (let i = start; i < loc.length; i++) {
+    if ('/?#\\'.includes(loc[i])) {
+      end = i;
+      break;
+    }
+  }
+  const authority = loc.slice(start, end);
+  const at = authority.lastIndexOf('@');
+  return loc.slice(0, start) + authority.slice(0, at + 1) + edit(authority.slice(at + 1)) + loc.slice(end);
+}
+
+/**
+ * Serialises a URL with an explicit port. The URL API cannot represent a port
+ * equal to the scheme's default, so keeping one means writing it back by hand.
+ */
+function serializeWithPort(url: URL, port: string): string {
+  const userinfo = url.username ? `${url.username}${url.password ? `:${url.password}` : ''}@` : '';
+  return `${url.protocol}//${userinfo}${url.hostname}:${port}${url.pathname}${url.search}${url.hash}`;
 }
 
 export function normalizeUrl(
@@ -123,11 +129,12 @@ export function normalizeUrl(
   }
 
   const reasons: string[] = [];
+  const hostHadUppercase = rawHostHasUppercase(loc);
+  // The parser drops a default port on its own, so whether the source carried
+  // one is read from the original string. Reading url.port could never fire.
+  const defaultPort = rawDefaultPort(loc);
 
-  if (options.lowercaseHost && rawAuthorityHasUppercase(loc)) {
-    // The parser lowercases the host on its own, so the output is already
-    // correct. Reporting it tells the reader their source file was inconsistent,
-    // which is the thing the validator flags.
+  if (options.lowercaseHost && hostHadUppercase) {
     reasons.push('lowercased the host');
   }
 
@@ -136,14 +143,8 @@ export function normalizeUrl(
     reasons.push('switched to https');
   }
 
-  if (options.stripDefaultPort) {
-    const isDefault =
-      (url.protocol === 'https:' && url.port === '443') ||
-      (url.protocol === 'http:' && url.port === '80');
-    if (isDefault) {
-      url.port = '';
-      reasons.push('removed the default port');
-    }
+  if (options.stripDefaultPort && defaultPort) {
+    reasons.push('removed the default port');
   }
 
   if (options.stripFragment && url.hash) {
@@ -178,7 +179,29 @@ export function normalizeUrl(
     reasons.push('removed the trailing slash');
   }
 
-  return { url: url.toString(), reasons };
+  // No selected rule applies, so the URL comes back exactly as written.
+  // Serialising it regardless used to rewrite it silently: a slash after a
+  // bare domain, spaces encoded, a default port dropped, with no reason shown.
+  if (reasons.length === 0) return { url: loc, reasons };
+
+  const keepPort = defaultPort !== null && !options.stripDefaultPort;
+  const output = keepPort ? serializeWithPort(url, defaultPort) : url.toString();
+
+  // Writing a URL out puts it in standard form, which can change more than
+  // the rules above asked for. When it does, that is listed too.
+  const original = new URL(loc);
+  const standardOriginal = keepPort ? serializeWithPort(original, defaultPort) : original.toString();
+  const explainedOriginal = editRawAuthority(loc, (hostAndPort) => {
+    let edited = hostAndPort;
+    if (options.lowercaseHost && hostHadUppercase) edited = edited.toLowerCase();
+    if (defaultPort && options.stripDefaultPort) edited = edited.replace(/:\d+$/, '');
+    return edited;
+  });
+  if (standardOriginal !== explainedOriginal) {
+    reasons.push('wrote the URL in standard form');
+  }
+
+  return { url: output, reasons };
 }
 
 export function normalizeEntries(
@@ -190,6 +213,7 @@ export function normalizeEntries(
   const unparseable: string[] = [];
   const seen = new Map<string, number>();
   let duplicatesRemoved = 0;
+  let changedCount = 0;
 
   for (const entry of entries) {
     const normalized = normalizeUrl(entry.loc, options);
@@ -202,8 +226,11 @@ export function normalizeEntries(
       continue;
     }
 
-    if (normalized.reasons.length > 0 && changed.length < 500) {
-      changed.push({ from: entry.loc, to: normalized.url, reasons: normalized.reasons });
+    if (normalized.reasons.length > 0) {
+      changedCount++;
+      if (changed.length < MAX_LISTED_CHANGES) {
+        changed.push({ from: entry.loc, to: normalized.url, reasons: normalized.reasons });
+      }
     }
 
     const next: SitemapEntry = { ...entry, loc: normalized.url };
@@ -232,5 +259,5 @@ export function normalizeEntries(
     result.push(next);
   }
 
-  return { entries: result, changed, duplicatesRemoved, unparseable };
+  return { entries: result, changed, changedCount, duplicatesRemoved, unparseable };
 }

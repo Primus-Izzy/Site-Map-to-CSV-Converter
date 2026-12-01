@@ -1,4 +1,5 @@
 import type { SitemapEntry } from '@/types/sitemap';
+import { rawHostHasUppercase } from '@/lib/urlParts';
 
 /*
  * Rule-based validation against the sitemaps.org protocol and Google's published
@@ -46,13 +47,15 @@ const bucket = (): Bucket => ({ count: 0, samples: [] });
 
 function add(b: Bucket, url: string): void {
   b.count++;
-  if (b.samples.length < SAMPLE_SIZE) b.samples.push(url);
+  // A URL listed three times is two duplicates but one example.
+  if (b.samples.length < SAMPLE_SIZE && !b.samples.includes(url)) b.samples.push(url);
 }
 
 export function validateSitemap(entries: SitemapEntry[]): ValidationReport {
   const findings: ValidationFinding[] = [];
 
   const notAbsolute = bucket();
+  const notHttp = bucket();
   const insecure = bucket();
   const badLastmod = bucket();
   const tooLong = bucket();
@@ -99,10 +102,16 @@ export function validateSitemap(entries: SitemapEntry[]): ValidationReport {
       add(notAbsolute, loc);
     }
 
-    if (parsed) {
+    if (parsed && parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      // javascript:, mailto:, ftp: and the like parse as URLs but are not
+      // pages. They have no host, so they must not count towards mixed hosts.
+      add(notHttp, loc);
+    } else if (parsed) {
       if (parsed.protocol === 'http:') add(insecure, loc);
       if (parsed.hash) add(withFragment, loc);
-      if (/[A-Z]/.test(parsed.hostname)) add(uppercaseHost, loc);
+      // The parser has already lowercased parsed.hostname, so the check reads
+      // the original string; testing the parsed value could never fire.
+      if (rawHostHasUppercase(loc)) add(uppercaseHost, loc);
       hosts.set(parsed.hostname, (hosts.get(parsed.hostname) ?? 0) + 1);
     }
 
@@ -160,6 +169,15 @@ export function validateSitemap(entries: SitemapEntry[]): ValidationReport {
     notAbsolute,
     `${notAbsolute.count} entries are not absolute URLs.`,
     'The protocol requires a fully qualified URL including protocol and host. Crawlers skip entries they cannot resolve.'
+  );
+
+  push(
+    'not-http',
+    'error',
+    'URLs that are not http or https',
+    notHttp,
+    `${notHttp.count} entries use a scheme other than http or https.`,
+    'The protocol only allows http and https page URLs, so crawlers skip anything else. A javascript: or data: URL in a sitemap usually means the file was generated from unchecked input.'
   );
 
   push(

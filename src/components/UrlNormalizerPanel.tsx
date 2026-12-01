@@ -100,7 +100,10 @@ export function UrlNormalizerPanel({ entries, onApply }: UrlNormalizerPanelProps
           The validator reports duplicates, fragments and inconsistent hosts. These rules
           fix them. Your original file is never touched: the result is a new set you can
           export or carry into the other tabs. Two rules are off by default because only
-          you know whether the variants are genuinely the same page.
+          you know whether the variants are genuinely the same page. A URL no rule applies
+          to is left exactly as written; one that is rewritten is also put in standard
+          form (lowercase host, encoded spaces, a slash after a bare domain), and that is
+          listed among the reasons when it changes anything.
         </p>
       </div>
 
@@ -140,7 +143,7 @@ export function UrlNormalizerPanel({ entries, onApply }: UrlNormalizerPanelProps
           <CardDescription>
             <span className="tabular">{result.entries.length.toLocaleString()}</span> URLs after
             cleaning, from <span className="tabular">{entries.length.toLocaleString()}</span>.{' '}
-            <span className="tabular">{result.changed.length.toLocaleString()}</span> rewritten,{' '}
+            <span className="tabular">{result.changedCount.toLocaleString()}</span> rewritten,{' '}
             <span className="tabular">{result.duplicatesRemoved.toLocaleString()}</span> duplicates
             removed.
             {result.unparseable.length > 0 &&
@@ -149,6 +152,13 @@ export function UrlNormalizerPanel({ entries, onApply }: UrlNormalizerPanelProps
         </CardHeader>
         <CardContent className="space-y-4">
           {result.changed.length > 0 ? (
+            <>
+            {result.changedCount > 100 && (
+              <p className="text-xs text-muted-foreground">
+                Showing the first 100 of {result.changedCount.toLocaleString()} rewrites. The
+                downloads include all of them.
+              </p>
+            )}
             <div className="max-h-80 overflow-auto rounded-lg border">
               <table className="w-full text-sm">
                 <caption className="sr-only">URLs that were rewritten, and why</caption>
@@ -166,8 +176,9 @@ export function UrlNormalizerPanel({ entries, onApply }: UrlNormalizerPanelProps
                   </tr>
                 </thead>
                 <tbody>
-                  {result.changed.slice(0, 100).map((change) => (
-                    <tr key={change.from} className="border-t align-top">
+                  {result.changed.slice(0, 100).map((change, index) => (
+                    // The same source URL can appear twice, so it is not a unique key.
+                    <tr key={index} className="border-t align-top">
                       <td className="tabular max-w-xs truncate p-2 text-xs text-muted-foreground">
                         {change.from}
                       </td>
@@ -180,6 +191,7 @@ export function UrlNormalizerPanel({ entries, onApply }: UrlNormalizerPanelProps
                 </tbody>
               </table>
             </div>
+            </>
           ) : (
             <p className="text-sm text-muted-foreground">
               Nothing to change with the rules selected. These URLs are already consistent.
@@ -211,7 +223,7 @@ export function UrlNormalizerPanel({ entries, onApply }: UrlNormalizerPanelProps
               <Button
                 variant="outline"
                 onClick={() => onApply(result.entries)}
-                disabled={result.changed.length === 0 && result.duplicatesRemoved === 0}
+                disabled={result.changedCount === 0 && result.duplicatesRemoved === 0}
               >
                 Use this in the other tabs
               </Button>

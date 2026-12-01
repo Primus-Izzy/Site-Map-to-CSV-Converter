@@ -241,3 +241,41 @@ describe('analyzeAnswerEngineSignals', () => {
     expect(report.signals.find((s) => s.id === 'question-shaped')?.count).toBe(1);
   });
 });
+
+describe('checks that must read the original URL string', () => {
+  it('flags uppercase letters in the host', () => {
+    // Regression: the check tested the parsed hostname, which the URL parser
+    // has already lowercased, so it could never fire.
+    const finding = find([{ loc: 'https://Example.COM/page' }, { loc: 'https://example.com/MixedCase' }], 'uppercase-host');
+    expect(finding?.count).toBe(1);
+    expect(finding?.samples).toEqual(['https://Example.COM/page']);
+  });
+
+  it('flags URLs that are not http or https as errors', () => {
+    const report = validateSitemap([
+      { loc: 'javascript:alert(1)' },
+      { loc: 'mailto:someone@example.com' },
+      { loc: 'ftp://example.com/file' },
+      { loc: 'https://example.com/' },
+    ]);
+    const finding = report.findings.find((f) => f.id === 'not-http');
+    expect(finding?.severity).toBe('error');
+    expect(finding?.count).toBe(3);
+  });
+
+  it('does not count a hostless scheme as another host', () => {
+    // Regression: javascript: URLs have an empty hostname, which was counted,
+    // so a single-host sitemap reported "URLs span multiple hostnames".
+    const report = validateSitemap([{ loc: 'javascript:alert(1)' }, { loc: 'https://example.com/' }]);
+    expect(report.findings.find((f) => f.id === 'mixed-hosts')).toBeUndefined();
+  });
+
+  it('shows each example only once, however often it repeats', () => {
+    const finding = find(
+      Array.from({ length: 4 }, () => ({ loc: 'https://example.com/same' })),
+      'duplicate-url'
+    );
+    expect(finding?.count).toBe(3);
+    expect(finding?.samples).toEqual(['https://example.com/same']);
+  });
+});

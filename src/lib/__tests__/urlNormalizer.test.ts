@@ -145,3 +145,61 @@ describe('uppercase host detection', () => {
     }
   });
 });
+
+describe('default ports and standard form', () => {
+  const none = (): NormalizeOptions => ({
+    lowercaseHost: false,
+    stripFragment: false,
+    stripDefaultPort: false,
+    stripTrackingParams: false,
+    sortQueryParams: false,
+    stripTrailingSlash: false,
+    forceHttps: false,
+    removeDuplicates: false,
+  });
+
+  it('reports removing a default port, which the parser hides from url.port', () => {
+    // Regression: the rule read url.port, which is always '' for :443 on https,
+    // so it never fired while the port vanished anyway.
+    const result = normalizeUrl('https://example.com:443/a', opts());
+    expect(result?.url).toBe('https://example.com/a');
+    expect(result?.reasons).toContain('removed the default port');
+    expect(normalizeUrl('http://example.com:80/b', opts())?.reasons).toContain('removed the default port');
+    expect(normalizeUrl('https://example.com:8443/c', opts())?.reasons ?? []).not.toContain(
+      'removed the default port'
+    );
+  });
+
+  it('returns a URL byte for byte when no selected rule applies', () => {
+    // Regression: every URL was re-serialised, so ":443" disappeared and a bare
+    // domain gained a slash even with every rule switched off.
+    for (const loc of ['https://example.com:443/a', 'https://example.com', 'https://example.com/a b', 'https://Example.com/x']) {
+      expect(normalizeUrl(loc, none())).toEqual({ url: loc, reasons: [] });
+    }
+  });
+
+  it('keeps a default port when that rule is off but another rule rewrites the URL', () => {
+    const result = normalizeUrl('https://example.com:443/a#frag', { ...none(), stripFragment: true });
+    expect(result?.url).toBe('https://example.com:443/a');
+    expect(result?.reasons).toEqual(['removed the fragment']);
+  });
+
+  it('lists the standard form when a rewrite changes more than the rules asked', () => {
+    const result = normalizeUrl('https://example.com?utm_source=x', { ...none(), stripTrackingParams: true });
+    expect(result?.url).toBe('https://example.com/');
+    expect(result?.reasons).toEqual(['removed utm_source', 'wrote the URL in standard form']);
+  });
+
+  it('does not add a standard-form reason for changes already explained', () => {
+    const result = normalizeUrl('https://Example.com:443/a#x', opts());
+    expect(result?.url).toBe('https://example.com/a');
+    expect(result?.reasons).toEqual(['lowercased the host', 'removed the default port', 'removed the fragment']);
+  });
+
+  it('counts every rewrite even past the displayed list', () => {
+    const entries = Array.from({ length: 700 }, (_, i) => ({ loc: `https://example.com/p${i}#top` }));
+    const result = normalizeEntries(entries, opts());
+    expect(result.changed).toHaveLength(500);
+    expect(result.changedCount).toBe(700);
+  });
+});

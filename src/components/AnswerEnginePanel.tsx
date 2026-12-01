@@ -119,8 +119,9 @@ export function AnswerEnginePanel({ entries }: AnswerEnginePanelProps) {
           </CardHeader>
           <CardContent>
             <ul className="space-y-1 overflow-x-auto">
-              {report.staleUrls.slice(0, 10).map((url) => (
-                <li key={url} className="tabular whitespace-nowrap text-xs text-muted-foreground">
+              {report.staleUrls.slice(0, 10).map((url, index) => (
+                // A sitemap can repeat a URL, so the URL alone is not a unique key.
+                <li key={index} className="tabular whitespace-nowrap text-xs text-muted-foreground">
                   {url}
                 </li>
               ))}
