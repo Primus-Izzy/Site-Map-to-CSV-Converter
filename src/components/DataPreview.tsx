@@ -11,12 +11,13 @@ interface DataPreviewProps {
 }
 
 export function DataPreview({ entries, totalUrls }: DataPreviewProps) {
-  const [currentPage, setCurrentPage] = React.useState(1);
+  // The page belongs to the entry list it was chosen for. Loading a different
+  // sitemap while deep in the pages would otherwise leave the reader on a page
+  // number the new data does not reach, so a new list starts back at page 1.
+  const [pageState, setPageState] = React.useState({ entries, page: 1 });
+  const currentPage = pageState.entries === entries ? pageState.page : 1;
+  const setCurrentPage = (page: number) => setPageState({ entries, page });
   const itemsPerPage = 20;
-
-  // Loading a different sitemap while deep in the pages would otherwise leave
-  // the reader on a page number the new data does not reach.
-  React.useEffect(() => setCurrentPage(1), [entries]);
 
   const totalPages = Math.max(1, Math.ceil(entries.length / itemsPerPage));
   const safePage = Math.min(currentPage, totalPages);

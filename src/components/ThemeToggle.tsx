@@ -17,6 +17,51 @@ export function applyTheme(theme: Theme): void {
   document.documentElement.classList.toggle('dark', dark);
 }
 
+/*
+ * The stored choice is an external store: it lives in localStorage, can change
+ * in another tab, and is unknown during server rendering. Reading it through
+ * useSyncExternalStore keeps the server snapshot (null, nothing selected) and
+ * the client snapshot apart without an effect that sets state after mount.
+ *
+ * Storage access can throw when the browser blocks site data, so every access
+ * is guarded and the choice falls back to memory for the session.
+ */
+let memoryTheme: Theme | null = null;
+const listeners = new Set<() => void>();
+
+function isTheme(value: unknown): value is Theme {
+  return value === 'light' || value === 'dark' || value === 'system';
+}
+
+function readTheme(): Theme {
+  try {
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    if (isTheme(stored)) return stored;
+  } catch {
+    // Storage is blocked; use whatever was chosen this session.
+  }
+  return memoryTheme ?? 'system';
+}
+
+function writeTheme(theme: Theme): void {
+  memoryTheme = theme;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, theme);
+  } catch {
+    // Not persisted, but the session still honours it.
+  }
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  window.addEventListener('storage', listener);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener('storage', listener);
+  };
+}
+
 const OPTIONS: Array<{ value: Theme; label: string; Icon: typeof Sun }> = [
   { value: 'light', label: 'Light', Icon: Sun },
   { value: 'system', label: 'System', Icon: Monitor },
@@ -24,27 +69,21 @@ const OPTIONS: Array<{ value: Theme; label: string; Icon: typeof Sun }> = [
 ];
 
 export function ThemeToggle() {
-  const [theme, setTheme] = React.useState<Theme>('system');
-  const [mounted, setMounted] = React.useState(false);
-
-  React.useEffect(() => {
-    const stored = window.localStorage.getItem(STORAGE_KEY) as Theme | null;
-    setTheme(stored ?? 'system');
-    setMounted(true);
-  }, []);
+  // null on the server and during hydration, so nothing is marked active
+  // rather than flashing the wrong option as selected.
+  const theme = React.useSyncExternalStore<Theme | null>(subscribe, readTheme, () => null);
 
   // Following the system setting means reacting when the reader changes it.
   React.useEffect(() => {
-    if (!mounted || theme !== 'system') return;
+    if (theme !== 'system') return;
     const query = window.matchMedia('(prefers-color-scheme: dark)');
     const onChange = () => applyTheme('system');
     query.addEventListener('change', onChange);
     return () => query.removeEventListener('change', onChange);
-  }, [theme, mounted]);
+  }, [theme]);
 
   const choose = (next: Theme) => {
-    setTheme(next);
-    window.localStorage.setItem(STORAGE_KEY, next);
+    writeTheme(next);
     applyTheme(next);
   };
 
@@ -55,9 +94,7 @@ export function ThemeToggle() {
       className="inline-flex items-center gap-0.5 rounded-full border bg-card p-0.5"
     >
       {OPTIONS.map(({ value, label, Icon }) => {
-        // Before hydration the stored choice is unknown, so nothing is marked
-        // active rather than flashing the wrong one as selected.
-        const active = mounted && theme === value;
+        const active = theme === value;
         return (
           <button
             key={value}

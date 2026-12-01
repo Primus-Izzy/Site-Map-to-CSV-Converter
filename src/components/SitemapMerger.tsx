@@ -21,18 +21,27 @@ interface SitemapMergerProps {
 
 export function SitemapMerger({ loaded }: SitemapMergerProps = {}) {
   const [sitemaps, setSitemaps] = React.useState<SitemapFile[]>([]);
-  const [mergeResult, setMergeResult] = React.useState<MergeResult | null>(null);
+  const [merged, setMerged] = React.useState<{
+    result: MergeResult;
+    sitemaps: SitemapFile[];
+    removeDuplicates: boolean;
+    sortByPriority: boolean;
+  } | null>(null);
   const [fileErrors, setFileErrors] = React.useState<string[]>([]);
   const [removeDuplicates, setRemoveDuplicates] = React.useState(true);
   const [sortByPriority, setSortByPriority] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
-  // Any change to the inputs invalidates a merge that was computed from the old
-  // ones. Without this, adding a file after merging left the counts describing
-  // the previous set while Download wrote a sitemap missing the new file.
-  React.useEffect(() => {
-    setMergeResult(null);
-  }, [sitemaps, removeDuplicates, sortByPriority]);
+  // A merge is only valid for the exact inputs it was computed from. Without
+  // this, adding a file after merging left the counts describing the previous
+  // set while Download wrote a sitemap missing the new file.
+  const mergeResult =
+    merged &&
+    merged.sitemaps === sitemaps &&
+    merged.removeDuplicates === removeDuplicates &&
+    merged.sortByPriority === sortByPriority
+      ? merged.result
+      : null;
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -88,7 +97,6 @@ export function SitemapMerger({ loaded }: SitemapMergerProps = {}) {
 
   const handleRemoveSitemap = (index: number) => {
     setSitemaps((prev) => prev.filter((_, i) => i !== index));
-    setMergeResult(null);
   };
 
   const handleMerge = () => {
@@ -100,7 +108,7 @@ export function SitemapMerger({ loaded }: SitemapMergerProps = {}) {
         sortByPriority,
       }
     );
-    setMergeResult(result);
+    setMerged({ result, sitemaps, removeDuplicates, sortByPriority });
   };
 
   const handleDownload = () => {

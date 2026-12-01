@@ -37,18 +37,22 @@ function statusTone(result: CheckResult): string {
 }
 
 export function UrlStatusCheck({ entries }: UrlStatusCheckProps) {
-  const [results, setResults] = React.useState<CheckResult[]>([]);
+  // Results belong to the sitemap they were checked from. Keying them by the
+  // entry list means a new sitemap shows a clean slate, and a late result from
+  // an earlier run can never land in the new one's table.
+  const [run, setRun] = React.useState<{
+    entries: SitemapEntry[];
+    results: CheckResult[];
+    error: string;
+  }>({ entries, results: [], error: '' });
+  const current = run.entries === entries ? run : { entries, results: [], error: '' };
+  const results = current.results;
+  const error = current.error;
   const [running, setRunning] = React.useState(false);
-  const [error, setError] = React.useState('');
   const abortRef = React.useRef<AbortController | null>(null);
 
-  React.useEffect(() => {
-    // A new sitemap invalidates results computed from the previous one.
-    setResults([]);
-    setError('');
-  }, [entries]);
-
-  React.useEffect(() => () => abortRef.current?.abort(), []);
+  // Leaving the tab, or loading another sitemap, stops a run in progress.
+  React.useEffect(() => () => abortRef.current?.abort(), [entries]);
 
   // Only same-host URLs can go in one request, so the sample follows the host
   // of the first parseable entry, which is what the server also requires.
@@ -73,10 +77,17 @@ export function UrlStatusCheck({ entries }: UrlStatusCheckProps) {
     return { urls: picked, host };
   }, [entries]);
 
-  const run = async () => {
+  const startCheck = async () => {
+    const checkedEntries = entries;
+    const setResults = (update: (prev: CheckResult[]) => CheckResult[]) =>
+      setRun((prev) =>
+        prev.entries === checkedEntries ? { ...prev, results: update(prev.results) } : prev
+      );
+    const setError = (message: string) =>
+      setRun((prev) => (prev.entries === checkedEntries ? { ...prev, error: message } : prev));
+
     setRunning(true);
-    setResults([]);
-    setError('');
+    setRun({ entries: checkedEntries, results: [], error: '' });
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -109,16 +120,21 @@ export function UrlStatusCheck({ entries }: UrlStatusCheckProps) {
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
 
+        // Only complete lines are parsed; the remainder waits for the next
+        // chunk. Parsing happens here rather than inside the state updater,
+        // which runs later and would turn one bad line into a render error.
         const lines = buffer.split('\n');
         buffer = lines.pop() ?? '';
+        const parsed: CheckResult[] = [];
         for (const line of lines) {
           if (!line.trim()) continue;
           try {
-            setResults((prev) => [...prev, JSON.parse(line) as CheckResult]);
+            parsed.push(JSON.parse(line) as CheckResult);
           } catch {
-            // A partial line will be completed by the next chunk.
+            // Not valid JSON; skip it rather than abandon the run.
           }
         }
+        if (parsed.length > 0) setResults((prev) => [...prev, ...parsed]);
       }
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
@@ -190,7 +206,7 @@ export function UrlStatusCheck({ entries }: UrlStatusCheckProps) {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
-          <Button onClick={run} disabled={running || sample.urls.length === 0}>
+          <Button onClick={startCheck} disabled={running || sample.urls.length === 0}>
             {running ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
@@ -253,8 +269,9 @@ export function UrlStatusCheck({ entries }: UrlStatusCheckProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  {results.map((result) => (
-                    <tr key={result.url} className="border-t align-top">
+                  {results.map((result, index) => (
+                    // A sitemap can list the same URL twice, so the URL is not a unique key.
+                    <tr key={index} className="border-t align-top">
                       <td className="tabular max-w-md truncate p-2 text-xs">{result.url}</td>
                       <td className={cn('tabular whitespace-nowrap p-2 text-xs', statusTone(result))}>
                         {result.status ?? 'no reply'}

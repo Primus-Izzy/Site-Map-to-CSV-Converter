@@ -1,10 +1,13 @@
 /** @type {import('next').NextConfig} */
 // Next injects inline bootstrap scripts and styled-jsx, so 'unsafe-inline' is
-// required for script-src/style-src on the App Router. Everything else is locked
-// to same-origin: this app never loads third-party code or sends data anywhere.
+// required for script-src/style-src on the App Router. 'unsafe-eval' is only
+// needed by the development server's hot reloading, so production omits it.
+// Everything else is locked to same-origin: this app never loads third-party
+// code or sends data anywhere.
+const isDev = process.env.NODE_ENV === 'development'
 const contentSecurityPolicy = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
@@ -36,9 +39,6 @@ const nextConfig = {
   output: process.env.BUILD_STANDALONE === 'true' ? 'standalone' : undefined,
   typescript: {
     ignoreBuildErrors: false,
-  },
-  eslint: {
-    ignoreDuringBuilds: false,
   },
   async headers() {
     return [
@@ -87,16 +87,9 @@ const nextConfig = {
             value: 'no-store, max-age=0'
           }
         ]
-      },
-      {
-        source: '/_next/static/:path*',
-        headers: [
-          {
-            key: 'Cache-Control',
-            value: 'public, max-age=31536000, immutable'
-          }
-        ]
       }
+      // /_next/static is already served with an immutable year-long cache by
+      // Next itself; overriding it only breaks the development server.
     ]
   }
 }

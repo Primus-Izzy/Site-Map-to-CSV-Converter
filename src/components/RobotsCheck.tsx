@@ -33,16 +33,20 @@ function guessRobotsUrl(entries: SitemapEntry[]): string {
 export function RobotsCheck({ entries }: RobotsCheckProps) {
   const suggested = React.useMemo(() => guessRobotsUrl(entries), [entries]);
 
-  const [robotsUrl, setRobotsUrl] = React.useState('');
+  const [robotsUrl, setRobotsUrl] = React.useState(suggested);
   const [content, setContent] = React.useState('');
   const [userAgent, setUserAgent] = React.useState('Googlebot');
   const [fetching, setFetching] = React.useState(false);
   const [fetchError, setFetchError] = React.useState('');
   const [sourceUrl, setSourceUrl] = React.useState('');
 
-  React.useEffect(() => {
+  // A different sitemap brings a different suggestion. Adjusting state while
+  // rendering, rather than in an effect, avoids a render with the stale value.
+  const [suggestedFor, setSuggestedFor] = React.useState(suggested);
+  if (suggestedFor !== suggested) {
+    setSuggestedFor(suggested);
     setRobotsUrl(suggested);
-  }, [suggested]);
+  }
 
   const result: RobotsCheckResult | null = React.useMemo(() => {
     if (!content.trim()) return null;

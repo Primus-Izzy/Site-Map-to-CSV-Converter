@@ -26,15 +26,10 @@ interface HistoryPanelProps {
 }
 
 export function HistoryPanel({ entries, totalUrls, label, onRestore }: HistoryPanelProps) {
-  const [records, setRecords] = React.useState<HistorySummary[]>([]);
-  const [mounted, setMounted] = React.useState(false);
-
-  // localStorage is not available during server rendering, so the list is read
-  // after mount. Rendering nothing until then avoids a hydration mismatch.
-  React.useEffect(() => {
-    setRecords(listHistory());
-    setMounted(true);
-  }, []);
+  // Read lazily on first render. This panel only renders once its tab is
+  // selected, which never happens during server rendering, so there is no
+  // hydration pass to disagree with; listHistory() returns [] without storage.
+  const [records, setRecords] = React.useState<HistorySummary[]>(listHistory);
 
   const refresh = () => setRecords(listHistory());
 
@@ -72,8 +67,6 @@ export function HistoryPanel({ entries, totalUrls, label, onRestore }: HistoryPa
         : `${record.entries.length.toLocaleString()} URLs restored.`,
     });
   };
-
-  if (!mounted) return null;
 
   return (
     <section className="space-y-6" aria-labelledby="history-heading">

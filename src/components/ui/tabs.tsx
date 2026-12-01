@@ -13,8 +13,6 @@ interface TabsContextValue {
   value: string;
   onValueChange: (value: string) => void;
   baseId: string;
-  register: (value: string) => void;
-  order: string[];
 }
 
 const TabsContext = React.createContext<TabsContextValue | undefined>(undefined);
@@ -38,7 +36,6 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
   ({ className, defaultValue, value, onValueChange, ...props }, ref) => {
     const [internalValue, setInternalValue] = React.useState(defaultValue);
     const reactId = React.useId();
-    const orderRef = React.useRef<string[]>([]);
 
     const currentValue = value ?? internalValue;
 
@@ -50,21 +47,13 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
       [value, onValueChange]
     );
 
-    // Triggers register on mount so arrow-key order matches DOM order without
-    // the caller having to declare it.
-    const register = React.useCallback((tabValue: string) => {
-      if (!orderRef.current.includes(tabValue)) orderRef.current.push(tabValue);
-    }, []);
-
     const context = React.useMemo<TabsContextValue>(
       () => ({
         value: currentValue,
         onValueChange: handleValueChange,
         baseId: reactId,
-        register,
-        order: orderRef.current,
       }),
-      [currentValue, handleValueChange, reactId, register]
+      [currentValue, handleValueChange, reactId]
     );
 
     return (
@@ -97,28 +86,36 @@ interface TabsTriggerProps extends React.ButtonHTMLAttributes<HTMLButtonElement>
 
 const TabsTrigger = React.forwardRef<HTMLButtonElement, TabsTriggerProps>(
   ({ className, value, onKeyDown, ...props }, ref) => {
-    const { value: active, onValueChange, baseId, register, order } = useTabsContext('TabsTrigger');
+    const { value: active, onValueChange, baseId } = useTabsContext('TabsTrigger');
     const isActive = active === value;
-
-    React.useEffect(() => register(value), [register, value]);
 
     const move = (event: React.KeyboardEvent<HTMLButtonElement>) => {
       const keys = ['ArrowRight', 'ArrowLeft', 'Home', 'End'];
       if (!keys.includes(event.key)) return;
       event.preventDefault();
 
-      const index = order.indexOf(value);
-      let nextIndex = index;
-      if (event.key === 'ArrowRight') nextIndex = (index + 1) % order.length;
-      if (event.key === 'ArrowLeft') nextIndex = (index - 1 + order.length) % order.length;
-      if (event.key === 'Home') nextIndex = 0;
-      if (event.key === 'End') nextIndex = order.length - 1;
+      // Order is read from the DOM at the moment of the key press, so it always
+      // matches what is on screen without the triggers registering themselves.
+      const tabs = Array.from(
+        event.currentTarget
+          .closest('[role="tablist"]')
+          ?.querySelectorAll<HTMLButtonElement>('[role="tab"]:not([disabled])') ?? []
+      );
+      if (tabs.length === 0) return;
 
-      const nextValue = order[nextIndex];
-      if (!nextValue) return;
+      const index = tabs.indexOf(event.currentTarget);
+      let nextIndex = index;
+      if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
+      if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length;
+      if (event.key === 'Home') nextIndex = 0;
+      if (event.key === 'End') nextIndex = tabs.length - 1;
+
+      const next = tabs[nextIndex];
+      const nextValue = next?.dataset.tabValue;
+      if (!next || !nextValue) return;
       onValueChange(nextValue);
       // Focus follows selection, which is the expected behaviour for automatic tabs.
-      document.getElementById(tabId(baseId, nextValue))?.focus();
+      next.focus();
     };
 
     return (
@@ -127,6 +124,7 @@ const TabsTrigger = React.forwardRef<HTMLButtonElement, TabsTriggerProps>(
         type="button"
         role="tab"
         id={tabId(baseId, value)}
+        data-tab-value={value}
         aria-selected={isActive}
         aria-controls={panelId(baseId, value)}
         tabIndex={isActive ? 0 : -1}
