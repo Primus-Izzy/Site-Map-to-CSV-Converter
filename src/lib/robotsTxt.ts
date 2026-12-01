@@ -6,8 +6,10 @@ import type { SitemapEntry } from '@/types/sitemap';
  * The rules that matter and are easy to get wrong:
  *  - Rules live in groups introduced by one or more User-agent lines. A rule
  *    before any User-agent line belongs to no group and is ignored.
- *  - The group chosen is the one whose user-agent token is the longest match for
- *    the crawler name, falling back to the `*` group. Groups are not combined.
+ *  - A crawler obeys the most specific group that names it, falling back to the
+ *    `*` group. Only the product token counts: "Googlebot/2.1" means googlebot.
+ *  - Several groups naming the same crawler are merged into one, as Google
+ *    documents; a crawler's own group is never merged with the `*` group.
  *  - The most specific rule wins, measured by the length of the path pattern.
  *    When an Allow and a Disallow are equally specific, Allow wins.
  *  - `*` matches any run of characters and `$` anchors the end of the path.
@@ -33,6 +35,15 @@ export interface ParsedRobots {
   sitemaps: string[];
   /** Lines that could not be understood, with their 1-based line number. */
   warnings: string[];
+}
+
+/**
+ * The product token of a user-agent value: "Googlebot/2.1" and "googlebot*"
+ * both mean googlebot. A lone "*" stays the wildcard.
+ */
+function agentToken(value: string): string {
+  const token = value.trim().toLowerCase().split(/[/\s]/)[0];
+  return token === '*' ? token : token.replace(/\*+$/, '');
 }
 
 export function parseRobotsTxt(content: string): ParsedRobots {
@@ -66,7 +77,7 @@ export function parseRobotsTxt(content: string): ParsedRobots {
           groups.push(current);
           acceptingAgents = true;
         }
-        current.userAgents.push(value.toLowerCase());
+        current.userAgents.push(agentToken(value));
         return;
       }
       case 'allow':
@@ -100,8 +111,19 @@ export function parseRobotsTxt(content: string): ParsedRobots {
   return { groups, sitemaps, warnings };
 }
 
-/** Escapes a robots path pattern into a regular expression. */
+const compiled = new Map<string, RegExp>();
+
+/** Escapes a robots path pattern into a regular expression, compiled once per pattern. */
 function patternToRegExp(pattern: string): RegExp {
+  const cached = compiled.get(pattern);
+  if (cached) return cached;
+  const regExp = buildPattern(pattern);
+  if (compiled.size > 5000) compiled.clear();
+  compiled.set(pattern, regExp);
+  return regExp;
+}
+
+function buildPattern(pattern: string): RegExp {
   let source = '';
   for (let i = 0; i < pattern.length; i++) {
     const char = pattern[i];
@@ -122,24 +144,32 @@ function specificity(pattern: string): number {
 }
 
 export function selectGroup(robots: ParsedRobots, userAgent: string): RobotsGroup | null {
-  const target = userAgent.toLowerCase();
-  let best: RobotsGroup | null = null;
+  const target = agentToken(userAgent);
+  let bestToken: string | null = null;
   let bestLength = -1;
 
   for (const group of robots.groups) {
     for (const agent of group.userAgents) {
-      // The wildcard group is the fallback, never a "longest match" winner.
-      const matches = agent === '*' ? true : target.includes(agent);
+      // An exact name, or a crawler family name ("googlebot" for
+      // "googlebot-image"). Substring matching would let a group for "bot"
+      // capture every crawler. The wildcard is the fallback, never a winner.
+      const matches = agent === '*' || agent === target || target.startsWith(`${agent}-`);
       if (!matches) continue;
       const length = agent === '*' ? 0 : agent.length;
       if (length > bestLength) {
         bestLength = length;
-        best = group;
+        bestToken = agent;
       }
     }
   }
 
-  return best;
+  if (bestToken === null) return null;
+
+  // Every group naming the winning token applies, merged into one.
+  const token = bestToken;
+  const matching = robots.groups.filter((group) => group.userAgents.includes(token));
+  if (matching.length === 1) return matching[0];
+  return { userAgents: [token], rules: matching.flatMap((group) => group.rules) };
 }
 
 export interface PathVerdict {
@@ -180,8 +210,10 @@ export interface RobotsCheckResult {
   userAgent: string;
   checkedUrls: number;
   blocked: BlockedUrl[];
-  /** URLs whose host differs from the robots.txt host, so its rules do not apply. */
+  /** The first 50 URLs whose host differs from the robots.txt host. */
   otherHost: string[];
+  /** How many URLs are on another host in total, so its rules do not apply to them. */
+  otherHostCount: number;
   /** Sitemap URLs declared in robots.txt. */
   declaredSitemaps: string[];
   warnings: string[];
@@ -215,6 +247,7 @@ export function checkSitemapAgainstRobots(
 
   const blocked: BlockedUrl[] = [];
   const otherHost: string[] = [];
+  let otherHostCount = 0;
   let checkedUrls = 0;
 
   for (const entry of entries) {
@@ -226,6 +259,7 @@ export function checkSitemapAgainstRobots(
     }
 
     if (robotsHost && url.hostname.toLowerCase() !== robotsHost) {
+      otherHostCount++;
       if (otherHost.length < 50) otherHost.push(entry.loc);
       continue;
     }
@@ -242,6 +276,7 @@ export function checkSitemapAgainstRobots(
     checkedUrls,
     blocked,
     otherHost,
+    otherHostCount,
     declaredSitemaps: robots.sitemaps,
     warnings: robots.warnings,
     groupFound: group !== null,

@@ -199,8 +199,10 @@ export function RobotsCheck({ entries }: RobotsCheckProps) {
               ))}
             </div>
             <p className="text-xs text-muted-foreground">
-              robots.txt can give different rules to different crawlers, and the groups are
-              not combined, so the answer depends on who is asking.
+              robots.txt can give different rules to different crawlers. Each follows the
+              most specific group that names it, with groups naming the same crawler merged,
+              and only falls back to the * group when none does, so the answer depends on
+              who is asking.
             </p>
           </fieldset>
         </CardContent>
@@ -236,9 +238,9 @@ export function RobotsCheck({ entries }: RobotsCheckProps) {
                     wildcard group, so nothing is restricted for it.
                   </p>
                 )}
-                {result.otherHost.length > 0 && (
+                {result.otherHostCount > 0 && (
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {result.otherHost.length.toLocaleString()} URLs sit on a different host and
+                    {result.otherHostCount.toLocaleString()} URLs sit on a different host and
                     were not judged, because robots.txt only governs its own host.
                   </p>
                 )}
@@ -278,8 +280,9 @@ export function RobotsCheck({ entries }: RobotsCheckProps) {
                       </tr>
                     </thead>
                     <tbody>
-                      {result.blocked.slice(0, 100).map((item) => (
-                        <tr key={item.loc} className="border-t">
+                      {result.blocked.slice(0, 100).map((item, index) => (
+                        // A sitemap can repeat a URL, so the URL alone is not a unique key.
+                        <tr key={index} className="border-t">
                           <td className="tabular max-w-md truncate p-2 text-xs">{item.loc}</td>
                           <td className="tabular whitespace-nowrap p-2 text-xs text-muted-foreground">
                             {item.rule.type}: {item.rule.path}

@@ -185,3 +185,57 @@ Sitemap: https://example.com/sitemap.xml
     expect(result.blocked).toHaveLength(2);
   });
 });
+
+describe('choosing and merging groups', () => {
+  const urls = (...paths: string[]) => paths.map((p) => ({ loc: `https://example.com${p}` }));
+  const blockedFor = (robots: string, agent: string, ...paths: string[]) =>
+    checkSitemapAgainstRobots(urls(...paths), robots, { userAgent: agent, robotsUrl: 'https://example.com/robots.txt' })
+      .blocked.map((b) => new URL(b.loc).pathname);
+
+  it('merges several groups that name the same crawler', () => {
+    // Regression: only the first matching group was used, so /careers below
+    // was reported as crawlable though Google blocks it.
+    const robots = [
+      'User-agent: Googlebot',
+      'Disallow: /contact',
+      '',
+      'User-agent: Bingbot',
+      'Disallow: /',
+      '',
+      'User-agent: Googlebot',
+      'Disallow: /careers',
+    ].join('\n');
+    expect(blockedFor(robots, 'Googlebot', '/contact', '/careers', '/about')).toEqual(['/contact', '/careers']);
+  });
+
+  it('never merges a crawler group with the wildcard group', () => {
+    const robots = 'User-agent: *\nDisallow: /private\n\nUser-agent: Googlebot\nDisallow: /drafts';
+    expect(blockedFor(robots, 'Googlebot', '/private', '/drafts')).toEqual(['/drafts']);
+    expect(blockedFor(robots, 'Bingbot', '/private', '/drafts')).toEqual(['/private']);
+  });
+
+  it('reads only the product token of a user-agent value', () => {
+    expect(blockedFor('User-agent: Googlebot/2.1\nDisallow: /x', 'Googlebot', '/x')).toEqual(['/x']);
+    expect(blockedFor('User-agent: googlebot*\nDisallow: /y', 'Googlebot', '/y')).toEqual(['/y']);
+  });
+
+  it('does not let a group for a substring capture another crawler', () => {
+    // A substring match let "User-agent: bot" apply to Googlebot.
+    const robots = 'User-agent: bot\nDisallow: /\n\nUser-agent: *\nDisallow: /tmp';
+    expect(blockedFor(robots, 'Googlebot', '/page', '/tmp')).toEqual(['/tmp']);
+  });
+
+  it('lets a crawler family name cover its variants', () => {
+    const robots = 'User-agent: googlebot\nDisallow: /photos';
+    expect(blockedFor(robots, 'Googlebot-Image', '/photos')).toEqual(['/photos']);
+  });
+
+  it('counts every URL on another host, not just the first 50 it lists', () => {
+    const entries = Array.from({ length: 120 }, (_, i) => ({ loc: `https://cdn.example.com/${i}` }));
+    const result = checkSitemapAgainstRobots(entries, 'User-agent: *\nDisallow: /', {
+      robotsUrl: 'https://example.com/robots.txt',
+    });
+    expect(result.otherHost).toHaveLength(50);
+    expect(result.otherHostCount).toBe(120);
+  });
+});
