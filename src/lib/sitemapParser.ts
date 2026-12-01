@@ -1,4 +1,4 @@
-import { XMLParser } from 'fast-xml-parser';
+import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import type {
   SitemapEntry,
   SitemapIndexEntry,
@@ -15,9 +15,18 @@ import type {
 const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH || '').replace(/\/$/, '');
 export const API_FETCH_SITEMAP = `${BASE_PATH}/api/fetch-sitemap`;
 
-const MAX_SITEMAPS = parseInt(process.env.NEXT_PUBLIC_MAX_SITEMAPS || '50', 10);
-const MAX_ENTRIES = parseInt(process.env.NEXT_PUBLIC_MAX_ENTRIES || '250000', 10);
+function positiveInt(raw: string | undefined, fallback: number): number {
+  const value = Number(raw);
+  return Number.isInteger(value) && value > 0 ? value : fallback;
+}
+
+const MAX_SITEMAPS = positiveInt(process.env.NEXT_PUBLIC_MAX_SITEMAPS, 50);
+const MAX_ENTRIES = positiveInt(process.env.NEXT_PUBLIC_MAX_ENTRIES, 250000);
 const CONCURRENT_LIMIT = 5;
+// A sitemap index listing another index is outside the protocol, but common
+// enough in the wild to follow. Three levels is far more than any real site
+// uses; the MAX_SITEMAPS ceiling bounds the total regardless.
+const MAX_INDEX_DEPTH = 3;
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -206,13 +215,11 @@ export function parseUrlList(content: string): ParseResult {
 }
 
 /** Picks the right parser from the file's shape rather than its extension. */
-export function parseSitemapFile(content: string, filename?: string): ParseResult {
-  const trimmed = content.trimStart();
-  const looksLikeXml = trimmed.startsWith('<');
-  if (!looksLikeXml && (filename?.toLowerCase().endsWith('.txt') || !looksLikeXml)) {
-    return parseUrlList(content);
-  }
-  return parseSitemap(content);
+export function parseSitemapFile(content: string, _filename?: string): ParseResult {
+  // trimStart also drops a byte order mark, so a BOM-prefixed file still
+  // counts as XML. The extension is not consulted: a .xml file holding a plain
+  // URL list is still a URL list.
+  return content.trimStart().startsWith('<') ? parseSitemap(content) : parseUrlList(content);
 }
 
 export function parseSitemap(xmlContent: string): ParseResult {
@@ -223,6 +230,15 @@ export function parseSitemap(xmlContent: string): ParseResult {
   if (typeof xmlContent !== 'string' || !xmlContent.trim()) {
     return { entries: [], isSitemapIndex: false, errors: ['The file is empty'], totalUrls: 0 };
   }
+
+  // The parser below is lenient: an unclosed tag still yields entries. Search
+  // engines are not lenient, so a file that is not well-formed XML is reported,
+  // with where it breaks, even when entries can be recovered from it.
+  const wellFormed = XMLValidator.validate(xmlContent);
+  const notWellFormed =
+    wellFormed === true
+      ? null
+      : `The XML is not well-formed (line ${wellFormed.err.line}, column ${wellFormed.err.col}): ${wellFormed.err.msg}`;
 
   try {
     const parsed = parser.parse(xmlContent);
@@ -292,6 +308,14 @@ export function parseSitemap(xmlContent: string): ParseResult {
     );
   }
 
+  if (notWellFormed) {
+    errors.unshift(
+      entries.length > 0
+        ? `${notWellFormed} Search engines reject a file like this; the ${entries.length} entries shown were recovered by a lenient parser.`
+        : `${notWellFormed} Search engines reject a file like this.`
+    );
+  }
+
   return {
     entries,
     isSitemapIndex,
@@ -343,7 +367,9 @@ export async function fetchAndParseSitemap(url: string): Promise<ParseResult> {
       return { entries: [], isSitemapIndex: false, errors, totalUrls: 0 };
     }
 
-    return parseSitemap(data.data);
+    // The same shape detection as an upload: a text URL list served by URL
+    // used to go straight to the XML parser and fail.
+    return parseSitemapFile(data.data, url);
   } catch (error) {
     if (error instanceof RateLimitedError) throw error;
     errors.push(
@@ -395,27 +421,47 @@ export async function fetchSitemapIndex(
   const errors: string[] = [...indexResult.errors];
   const allEntries: SitemapEntry[] = [];
 
-  const sitemapUrls = indexResult.entries.map((entry) => entry.loc).slice(0, MAX_SITEMAPS);
+  // Breadth-first over the index and any indexes nested inside it. `seen`
+  // stops an index that lists itself, or two that list each other, from
+  // looping; MAX_SITEMAPS caps how many child files are fetched in total.
+  const queue = indexResult.entries
+    .slice(0, MAX_SITEMAPS)
+    .map((entry) => ({ url: entry.loc, depth: 1 }));
+  const seen = new Set(queue.map((item) => item.url));
+  let attempted = 0;
+  let failed = 0;
   let completed = 0;
+  let notFetched = 0;
   let truncated = false;
-  let fetched = 0;
   let rateLimited = false;
 
-  for (let i = 0; i < sitemapUrls.length && !truncated; i += CONCURRENT_LIMIT) {
-    const batch = sitemapUrls.slice(i, i + CONCURRENT_LIMIT);
+  const total = () => attempted + queue.length;
+
+  while (queue.length > 0 && !truncated) {
+    const room = MAX_SITEMAPS - attempted;
+    if (room <= 0) {
+      notFetched = queue.length;
+      errors.push(
+        `Stopped after fetching ${MAX_SITEMAPS} sitemaps; ${queue.length} more were not fetched.`
+      );
+      queue.length = 0;
+      break;
+    }
+
+    const batch = queue.splice(0, Math.min(CONCURRENT_LIMIT, room));
+    attempted += batch.length;
     const results = await Promise.allSettled(
-      batch.map((url) =>
-        fetchChildWithRetry(url, (seconds) =>
-          onProgress?.(completed, sitemapUrls.length, seconds)
-        )
+      batch.map((item) =>
+        fetchChildWithRetry(item.url, (seconds) => onProgress?.(completed, total(), seconds))
       )
     );
 
     results.forEach((result, batchIndex) => {
-      const url = batch[batchIndex];
+      const { url, depth } = batch[batchIndex];
       completed++;
 
       if (result.status !== 'fulfilled') {
+        failed++;
         errors.push(`Failed to fetch ${url}: ${result.reason}`);
         return;
       }
@@ -423,10 +469,28 @@ export async function fetchSitemapIndex(
       const { result: parseResult, rateLimited: hitLimit } = result.value;
       if (hitLimit) rateLimited = true;
 
+      if (parseResult.isSitemapIndex) {
+        // Its entries are sitemaps, not pages: follow them rather than listing
+        // the child sitemap URLs as if they were pages of the site.
+        if (depth >= MAX_INDEX_DEPTH) {
+          failed++;
+          errors.push(`${url} is a sitemap index nested ${depth} levels deep; it was not followed.`);
+          return;
+        }
+        const children = parseResult.entries.map((entry) => entry.loc).filter((loc) => !seen.has(loc));
+        for (const loc of children) {
+          seen.add(loc);
+          queue.push({ url: loc, depth: depth + 1 });
+        }
+        errors.push(
+          `${url} is itself a sitemap index. Its ${children.length} sitemap${children.length === 1 ? '' : 's'} ${children.length === 1 ? 'was' : 'were'} followed, but Google does not support sitemap indexes inside an index.`
+        );
+        return;
+      }
+
       if (parseResult.errors.length > 0) {
         errors.push(`${url}: ${parseResult.errors.join('; ')}`);
-      } else {
-        fetched++;
+        if (parseResult.entries.length === 0) failed++;
       }
 
       for (const entry of parseResult.entries) {
@@ -438,17 +502,19 @@ export async function fetchSitemapIndex(
       }
     });
 
-    onProgress?.(completed, sitemapUrls.length);
+    onProgress?.(completed, total());
   }
 
   if (truncated) {
     errors.push(`Stopped after ${MAX_ENTRIES} URLs to keep the browser responsive.`);
   }
 
-  const incomplete = fetched < sitemapUrls.length;
+  const totalSitemaps = attempted + notFetched;
+  const retrieved = attempted - failed;
+  const incomplete = retrieved < totalSitemaps;
   if (incomplete) {
     errors.push(
-      `Only ${fetched} of ${sitemapUrls.length} referenced sitemaps were retrieved, so this result is incomplete.`
+      `Only ${retrieved} of ${totalSitemaps} referenced sitemaps were retrieved, so this result is incomplete.`
     );
   }
 
@@ -457,6 +523,6 @@ export async function fetchSitemapIndex(
     isSitemapIndex: true,
     errors,
     totalUrls: allEntries.length,
-    partial: incomplete ? { fetched, total: sitemapUrls.length, rateLimited } : undefined,
+    partial: incomplete ? { fetched: retrieved, total: totalSitemaps, rateLimited } : undefined,
   };
 }
