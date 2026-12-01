@@ -5,8 +5,10 @@
   "installCommand": "npm ci",
   "functions": {
     "src/app/api/fetch-sitemap/route.ts": {
-      "maxDuration": 30,
-      "memory": 1024
+      "maxDuration": 30
+    },
+    "src/app/api/check-urls/route.ts": {
+      "maxDuration": 30
     }
   }
 }

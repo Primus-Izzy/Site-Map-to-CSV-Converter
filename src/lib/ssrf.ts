@@ -1,23 +1,36 @@
 import dns from 'node:dns';
 import net from 'node:net';
+import tls from 'node:tls';
 import http from 'node:http';
 import https from 'node:https';
+import type { Duplex } from 'node:stream';
 
 /**
- * SSRF protection for the server-side sitemap fetcher.
+ * SSRF protection for every server-side request to a user-supplied URL.
  *
  * Hostname string matching alone is not enough: a public DNS name can resolve to
  * a private address (169.254.169.254.nip.io, metadata.google.internal), and a
  * redirect can move a request from a public host to an internal one after the
- * initial check passed. Everything here validates the *resolved IP*, and the
- * lookup hook re-validates at socket-connect time so a DNS record that changes
- * between validation and connection (rebinding) still cannot reach a private host.
+ * initial check passed. So the URL is checked as a string first (`validateUrl`),
+ * and then the agents below resolve the hostname exactly once, validate every
+ * address returned, and open the socket to the validated address itself. There
+ * is no second lookup between the check and the connection, so a DNS record
+ * that changes in between (rebinding) has nothing to change.
  */
 
 export class BlockedAddressError extends Error {
-  constructor(message: string) {
+  /**
+   * 'url' when the URL itself names a blocked target (an IP literal, localhost,
+   * a single-label host). 'dns' when a hostname resolved only to blocked
+   * addresses, which callers may want to report more vaguely so the endpoint
+   * cannot be used to map which internal names exist.
+   */
+  readonly stage: 'url' | 'dns';
+
+  constructor(message: string, stage: 'url' | 'dns' = 'url') {
     super(message);
     this.name = 'BlockedAddressError';
+    this.stage = stage;
   }
 }
 
@@ -246,46 +259,147 @@ export function validateUrl(rawUrl: string): UrlValidationResult {
   return { ok: true, url };
 }
 
-type LookupCallback = (
-  err: NodeJS.ErrnoException | null,
-  address: string | dns.LookupAddress[],
-  family?: number
-) => void;
+export interface ResolvedAddress {
+  address: string;
+  family: 4 | 6;
+}
+
+export interface ConnectTarget extends ResolvedAddress {
+  /** The hostname from the URL, for logging and TLS; never used to connect. */
+  hostname: string;
+  port: number;
+}
 
 /**
- * DNS lookup hook that rejects private results. Installed on the HTTP agent so it
- * runs for the actual socket connection, closing the DNS-rebinding window that a
- * validate-then-fetch check would leave open.
+ * A replaceable resolver and connector, so tests and the end-to-end harness can
+ * serve fixtures from a local server without any guard being relaxed.
+ *
+ * The seam only changes where addresses come from and where an already
+ * validated address physically connects. Every address `resolve` returns still
+ * goes through `isBlockedIP`, and `connect` is only ever handed an address that
+ * passed. Installing a seam requires running code inside the server process;
+ * no request, header or environment variable can do it.
  */
-function safeLookup(hostname: string, options: any, callback: LookupCallback): void {
-  dns.lookup(hostname, { ...options, all: true }, (err, addresses) => {
-    if (err) {
-      callback(err, '', undefined);
-      return;
-    }
+export interface NetworkSeam {
+  resolve?: (hostname: string) => Promise<ResolvedAddress[]>;
+  connect?: (target: ConnectTarget) => net.Socket;
+}
 
-    // `all: true` is always passed above, so this is the array form.
-    const list = (addresses as unknown as dns.LookupAddress[]) || [];
-    const allowed = list.filter((entry) => !isBlockedIP(entry.address));
+const SEAM_KEY = Symbol.for('sitemap-tools-suite.network-seam');
 
-    if (allowed.length === 0) {
-      callback(
-        new BlockedAddressError(
-          `Refusing to connect to ${hostname}: resolves to a private or reserved address`
-        ),
-        '',
-        undefined
+type SeamHolder = { [SEAM_KEY]?: NetworkSeam };
+
+/** Installs or, with `undefined`, removes the network seam. For tests and the E2E harness. */
+export function setNetworkSeam(seam: NetworkSeam | undefined): void {
+  (globalThis as SeamHolder)[SEAM_KEY] = seam;
+}
+
+function currentSeam(): NetworkSeam | undefined {
+  return (globalThis as SeamHolder)[SEAM_KEY];
+}
+
+function systemResolve(hostname: string): Promise<ResolvedAddress[]> {
+  return new Promise((resolve, reject) => {
+    dns.lookup(hostname, { all: true, verbatim: true }, (error, addresses) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      resolve(
+        addresses.map((entry) => ({ address: entry.address, family: entry.family === 6 ? 6 : 4 }))
       );
-      return;
-    }
-
-    if (options && options.all) {
-      callback(null, allowed);
-    } else {
-      callback(null, allowed[0].address, allowed[0].family);
-    }
+    });
   });
 }
 
-export const safeHttpAgent = new http.Agent({ lookup: safeLookup as any, keepAlive: false });
-export const safeHttpsAgent = new https.Agent({ lookup: safeLookup as any, keepAlive: false });
+/**
+ * Resolves a hostname once and returns the address to connect to. Every address
+ * the resolver returns is validated; the first permitted one is pinned. A host
+ * with no permitted address is refused outright.
+ */
+export async function resolvePinned(hostname: string): Promise<ResolvedAddress> {
+  const host = normalizeHostname(hostname);
+  const literal = net.isIP(host);
+  if (literal) {
+    if (isBlockedIP(host)) {
+      throw new BlockedAddressError('URL resolves to a private or reserved address');
+    }
+    return { address: host, family: literal === 6 ? 6 : 4 };
+  }
+
+  const resolve = currentSeam()?.resolve ?? systemResolve;
+  const addresses = await resolve(host);
+  const permitted = addresses.filter((entry) => !isBlockedIP(entry.address));
+  if (permitted.length === 0) {
+    throw new BlockedAddressError(
+      `Refusing to connect to ${host}: it resolves to a private or reserved address`,
+      'dns'
+    );
+  }
+  return permitted[0];
+}
+
+function systemConnect(target: ConnectTarget): net.Socket {
+  return net.connect({ host: target.address, port: target.port, family: target.family });
+}
+
+type ConnectCallback = (error: Error | null, stream: Duplex) => void;
+
+/**
+ * Socket factory for the agents. Node's agent accepts the socket through the
+ * callback, which is what lets resolution happen asynchronously here, inside the
+ * connection step, rather than as a separate check beforehand.
+ */
+function pinnedConnection(secure: boolean) {
+  return function createConnection(
+    options: http.ClientRequestArgs,
+    callback?: ConnectCallback
+  ): Duplex | null | undefined {
+    const done = callback ?? (() => {});
+    const hostname = normalizeHostname(String(options.host ?? options.hostname ?? ''));
+    const port = Number(options.port) || (secure ? 443 : 80);
+
+    resolvePinned(hostname).then(
+      (pinned) => {
+        let socket: net.Socket;
+        try {
+          socket = (currentSeam()?.connect ?? systemConnect)({ ...pinned, hostname, port });
+        } catch (error) {
+          done(error instanceof Error ? error : new Error(String(error)), undefined as never);
+          return;
+        }
+        if (!secure) {
+          done(null, socket);
+          return;
+        }
+        // Certificate validation stays on and checks the original hostname, so
+        // connecting by address does not weaken TLS. SNI cannot carry an IP.
+        const secureSocket = tls.connect({
+          socket,
+          host: hostname,
+          servername: net.isIP(hostname) ? undefined : hostname,
+          ALPNProtocols: ['http/1.1'],
+        });
+        done(null, secureSocket);
+      },
+      (error: unknown) =>
+        done(error instanceof Error ? error : new Error(String(error)), undefined as never)
+    );
+    return undefined;
+  };
+}
+
+class PinnedHttpAgent extends http.Agent {}
+PinnedHttpAgent.prototype.createConnection = pinnedConnection(false);
+
+class PinnedHttpsAgent extends https.Agent {}
+PinnedHttpsAgent.prototype.createConnection = pinnedConnection(true);
+
+/*
+ * These agents are the only way server code reaches a user-supplied URL. They
+ * are used with node:http directly, which, unlike axios, never routes through
+ * HTTP_PROXY or HTTPS_PROXY: a proxy would resolve the hostname itself, out of
+ * reach of the validation above.
+ */
+export const safeHttpAgent = new PinnedHttpAgent({ keepAlive: false });
+export const safeHttpsAgent = new PinnedHttpsAgent({ keepAlive: false });

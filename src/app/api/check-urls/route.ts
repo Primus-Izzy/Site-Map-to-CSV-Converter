@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import axios from 'axios';
-import { validateUrl, safeHttpAgent, safeHttpsAgent, BlockedAddressError } from '@/lib/ssrf';
+import { BlockedAddressError, validateUrl } from '@/lib/ssrf';
+import { UpstreamError, requestFollowingRedirects, requestOnce } from '@/lib/safeFetch';
 import {
   checkRateLimit,
   getClientIdentifier,
+  hostIdentifier,
   rateLimitHeaders,
-  URL_CHECK_POLICY,
+  urlCheckHostPolicy,
+  urlCheckPolicy,
 } from '@/lib/rateLimit';
+import { readJsonBody, RequestBodyError } from '@/lib/requestBody';
+import { urlCheckConfig } from '@/lib/serverConfig';
 
 /*
  * Status checking for the URLs in a sitemap.
@@ -15,15 +19,18 @@ import {
  * caller becomes many outbound requests. Treated carelessly it is a traffic
  * amplifier pointed at whatever host the caller names. The containment:
  *
- *  - every URL goes through the same SSRF validation and safe-lookup agents as
- *    the sitemap fetcher, individually, including on each redirect hop
+ *  - every URL goes through the same SSRF validation and pinned agents as the
+ *    sitemap fetcher, individually, including on each redirect hop
+ *  - every URL must share one host, checked against the first, and a redirect
+ *    that leaves that host is reported rather than followed
  *  - a hard cap on URLs per request, enforced server-side
- *  - its own rate-limit bucket, far smaller than the fetch endpoint, so the
- *    fetch allowance cannot be spent here
- *  - every URL must share one host, which is checked against the first: this is
- *    a tool for checking your own sitemap, not for spraying requests around
- *  - low concurrency and short per-URL timeouts
+ *  - its own per-client budget, far smaller than the fetch endpoint's
+ *  - a per-destination budget shared by all clients, so many callers together
+ *    still cannot point this deployment at one site harder than that
+ *  - low concurrency, a deadline per URL covering every hop, and a deadline
+ *    for the whole run
  *  - HEAD first, since a status code does not need a body
+ *  - work stops when the caller disconnects
  *
  * Results stream back as newline-delimited JSON so a long run shows progress
  * rather than buffering, and so the connection cannot be held open silently.
@@ -32,11 +39,7 @@ import {
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const MAX_URLS = parseInt(process.env.URL_CHECK_MAX_URLS || '50', 10);
-const CONCURRENCY = parseInt(process.env.URL_CHECK_CONCURRENCY || '3', 10);
-const PER_URL_TIMEOUT = parseInt(process.env.URL_CHECK_TIMEOUT || '8000', 10);
-const MAX_REDIRECTS = 3;
-const MAX_REQUEST_BODY_BYTES = 256 * 1024;
+const USER_AGENT = 'Sitemap-Tools-Suite/1.3 (status check; +https://github.com/Primus-Izzy/Site-Map-to-CSV-Converter)';
 
 export interface UrlCheckResult {
   url: string;
@@ -53,8 +56,9 @@ function errorResponse(message: string, status: number, headers: Record<string, 
 }
 
 export async function POST(request: NextRequest) {
+  const config = urlCheckConfig();
   const identifier = getClientIdentifier(request.headers);
-  const limit = await checkRateLimit(identifier, URL_CHECK_POLICY);
+  const limit = await checkRateLimit(identifier, urlCheckPolicy());
   const limitHeaders = rateLimitHeaders(limit);
 
   if (!limit.success) {
@@ -65,19 +69,13 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const declared = parseInt(request.headers.get('content-length') || '0', 10);
-  if (declared > MAX_REQUEST_BODY_BYTES) {
-    return errorResponse('Request body is too large', 413, limitHeaders);
-  }
-
   let urls: unknown;
   try {
-    const raw = await request.text();
-    if (raw.length > MAX_REQUEST_BODY_BYTES) {
-      return errorResponse('Request body is too large', 413, limitHeaders);
+    urls = (await readJsonBody(request, config.maxRequestBodyBytes) as { urls?: unknown } | null)?.urls;
+  } catch (error) {
+    if (error instanceof RequestBodyError) {
+      return errorResponse(error.message, error.status, limitHeaders);
     }
-    urls = JSON.parse(raw)?.urls;
-  } catch {
     return errorResponse('Request body must be valid JSON', 400, limitHeaders);
   }
 
@@ -85,9 +83,9 @@ export async function POST(request: NextRequest) {
     return errorResponse('Provide a urls array', 400, limitHeaders);
   }
 
-  if (urls.length > MAX_URLS) {
+  if (urls.length > config.maxUrls) {
     return errorResponse(
-      `At most ${MAX_URLS} URLs per request. Check a sample rather than a whole sitemap.`,
+      `At most ${config.maxUrls} URLs per request. Check a sample rather than a whole sitemap.`,
       400,
       limitHeaders
     );
@@ -98,13 +96,13 @@ export async function POST(request: NextRequest) {
     return errorResponse('No usable URLs in the request', 400, limitHeaders);
   }
 
-  // Every URL must be on the same host. Without this the endpoint would happily
-  // send traffic to fifty unrelated domains on a stranger's behalf.
+  // Every URL must be on the same host. Without this the endpoint would send
+  // traffic to fifty unrelated domains on a stranger's behalf.
   let expectedHost: string | null = null;
   for (const candidate of candidates) {
     const validation = validateUrl(candidate);
     if (!validation.ok || !validation.url) continue;
-    const host = validation.url.hostname.toLowerCase();
+    const host = hostIdentifier(validation.url);
     if (expectedHost === null) {
       expectedHost = host;
     } else if (host !== expectedHost) {
@@ -116,35 +114,81 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  request.signal.addEventListener('abort', abort, { once: true });
+  const runDeadline = Date.now() + config.totalTimeoutMs;
+  const hostPolicy = urlCheckHostPolicy();
+
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
-    async start(controller) {
+    async start(streamController) {
       const emit = (result: UrlCheckResult) => {
-        controller.enqueue(encoder.encode(JSON.stringify(result) + '\n'));
+        if (controller.signal.aborted) return;
+        try {
+          streamController.enqueue(encoder.encode(JSON.stringify(result) + '\n'));
+        } catch {
+          // The reader has gone; stop producing.
+          controller.abort();
+        }
       };
 
-      let index = 0;
-      const workers = Array.from({ length: Math.min(CONCURRENCY, candidates.length) }, async () => {
-        while (index < candidates.length) {
-          const current = candidates[index++];
-          emit(await checkOne(current, expectedHost));
-        }
+      const skipped = (url: string, error: string): UrlCheckResult => ({
+        url,
+        status: null,
+        ok: false,
+        redirectCount: 0,
+        elapsedMs: 0,
+        error,
       });
 
+      let index = 0;
+      const worker = async () => {
+        while (index < candidates.length && !controller.signal.aborted) {
+          const current = candidates[index++];
+
+          if (Date.now() >= runDeadline) {
+            emit(skipped(current, 'Not checked: this run reached its time limit'));
+            continue;
+          }
+
+          const validation = validateUrl(current);
+          if (validation.ok && validation.url) {
+            const hostLimit = await checkRateLimit(hostIdentifier(validation.url), hostPolicy);
+            if (!hostLimit.success) {
+              emit(
+                skipped(
+                  current,
+                  `Not checked: ${validation.url.hostname} has had too many checks through this tool in the last minute`
+                )
+              );
+              continue;
+            }
+          }
+
+          emit(await checkOne(current, expectedHost, runDeadline, controller.signal));
+        }
+      };
+
       try {
-        await Promise.all(workers);
+        await Promise.all(
+          Array.from({ length: Math.min(config.concurrency, candidates.length) }, worker)
+        );
       } catch (error) {
-        emit({
-          url: '',
-          status: null,
-          ok: false,
-          redirectCount: 0,
-          elapsedMs: 0,
-          error: error instanceof Error ? error.message : 'Check failed',
-        });
+        emit(skipped('', error instanceof Error ? error.message : 'Check failed'));
       } finally {
-        controller.close();
+        request.signal.removeEventListener('abort', abort);
+        try {
+          streamController.close();
+        } catch {
+          // Already closed by a cancelled reader.
+        }
       }
+    },
+    cancel() {
+      // The browser stopped reading (Stop button, closed tab): abandon the run
+      // and the requests in flight rather than finishing it for nobody.
+      controller.abort();
     },
   });
 
@@ -158,110 +202,106 @@ export async function POST(request: NextRequest) {
   });
 }
 
-async function checkOne(rawUrl: string, expectedHost: string | null): Promise<UrlCheckResult> {
+async function checkOne(
+  rawUrl: string,
+  expectedHost: string | null,
+  runDeadline: number,
+  signal: AbortSignal
+): Promise<UrlCheckResult> {
+  const config = urlCheckConfig();
   const started = Date.now();
-  let current = rawUrl;
+  const deadlineAt = Math.min(started + config.perUrlTimeoutMs, runDeadline);
+  const remaining = () => Math.max(1, deadlineAt - Date.now());
   let redirectCount = 0;
+  let lastUrl = rawUrl;
+
+  const result = (fields: Partial<UrlCheckResult>): UrlCheckResult => ({
+    url: rawUrl,
+    status: null,
+    ok: false,
+    redirectCount,
+    elapsedMs: Date.now() - started,
+    ...fields,
+  });
 
   try {
-    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-      const validation = validateUrl(current);
-      if (!validation.ok || !validation.url) {
-        throw new BlockedAddressError(validation.reason || 'Blocked URL');
-      }
+    const { response, url, redirects } = await requestFollowingRedirects(rawUrl, {
+      method: 'HEAD',
+      maxRedirects: config.maxRedirects,
+      get timeoutMs() {
+        return remaining();
+      },
+      signal,
+      headers: { 'User-Agent': USER_AGENT },
+      beforeHop: (hopUrl, hop) => {
+        redirectCount = hop;
+        lastUrl = hopUrl.toString();
+        // Re-checked on every hop: a redirect to another host would otherwise
+        // sidestep the single-host rule that bounds this endpoint.
+        if (expectedHost && hostIdentifier(hopUrl) !== expectedHost) {
+          throw new OffHostRedirect(hopUrl.hostname);
+        }
+        if (Date.now() >= deadlineAt) {
+          throw new UpstreamError('timeout', 'Timed out');
+        }
+      },
+    });
+    response.destroy();
+    redirectCount = redirects;
 
-      // Re-checked on every hop: a redirect to another host would otherwise
-      // sidestep the single-host rule that bounds this endpoint.
-      if (expectedHost && validation.url.hostname.toLowerCase() !== expectedHost) {
-        return {
-          url: rawUrl,
-          status: null,
-          ok: false,
-          redirectCount,
-          elapsedMs: Date.now() - started,
-          error: `Redirects off-host to ${validation.url.hostname}, not followed`,
-        };
-      }
-
-      const response = await axios.request({
-        url: validation.url.toString(),
-        // A status code does not need a body. Some servers reject HEAD, and the
-        // fallback below handles that.
-        method: 'HEAD',
-        timeout: PER_URL_TIMEOUT,
-        maxRedirects: 0,
-        httpAgent: safeHttpAgent,
-        httpsAgent: safeHttpsAgent,
-        headers: { 'User-Agent': 'Sitemap-Tools-Suite/1.0 (status check)' },
-        validateStatus: () => true,
+    let status = response.statusCode ?? 0;
+    // 405 and 501 mean the server dislikes HEAD, not that the page is missing.
+    if (status === 405 || status === 501) {
+      const viaGet = await requestOnce(url, {
+        method: 'GET',
+        timeoutMs: remaining(),
+        signal,
+        headers: { 'User-Agent': USER_AGENT, Range: 'bytes=0-0' },
       });
-
-      if (response.status >= 300 && response.status < 400 && response.headers['location']) {
-        redirectCount++;
-        current = new URL(String(response.headers['location']), validation.url).toString();
-        continue;
-      }
-
-      // 405 and 501 mean the server dislikes HEAD, not that the page is missing.
-      if (response.status === 405 || response.status === 501) {
-        const viaGet = await axios.request({
-          url: validation.url.toString(),
-          method: 'GET',
-          timeout: PER_URL_TIMEOUT,
-          maxRedirects: 0,
-          httpAgent: safeHttpAgent,
-          httpsAgent: safeHttpsAgent,
-          responseType: 'stream',
-          headers: { 'User-Agent': 'Sitemap-Tools-Suite/1.0 (status check)', Range: 'bytes=0-0' },
-          validateStatus: () => true,
-        });
-        viaGet.data?.destroy?.();
-        return {
-          url: rawUrl,
-          status: viaGet.status,
-          ok: viaGet.status >= 200 && viaGet.status < 300,
-          redirectCount,
-          redirectedTo: redirectCount > 0 ? current : undefined,
-          elapsedMs: Date.now() - started,
-        };
-      }
-
-      return {
-        url: rawUrl,
-        status: response.status,
-        ok: response.status >= 200 && response.status < 300,
-        redirectCount,
-        redirectedTo: redirectCount > 0 ? current : undefined,
-        elapsedMs: Date.now() - started,
-      };
+      viaGet.destroy();
+      status = viaGet.statusCode ?? 0;
     }
 
-    return {
-      url: rawUrl,
-      status: null,
-      ok: false,
-      redirectCount,
-      elapsedMs: Date.now() - started,
-      error: `More than ${MAX_REDIRECTS} redirects`,
-    };
+    return result({
+      status,
+      ok: status >= 200 && status < 300,
+      redirectedTo: redirects > 0 ? url.toString() : undefined,
+    });
   } catch (error) {
-    let message = 'Request failed';
-    if (error instanceof BlockedAddressError) message = error.message;
-    else if (axios.isAxiosError(error)) {
-      if (error.cause instanceof BlockedAddressError) message = error.cause.message;
-      else if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') message = 'Timed out';
-      else if (error.code === 'ENOTFOUND') message = 'Host not found';
-      else if (error.code === 'ECONNREFUSED') message = 'Connection refused';
-      else message = 'Could not connect';
+    if (error instanceof OffHostRedirect) {
+      return result({
+        redirectedTo: lastUrl,
+        error: `Redirects off-host to ${error.host}, not followed`,
+      });
     }
-
-    return {
-      url: rawUrl,
-      status: null,
-      ok: false,
-      redirectCount,
-      elapsedMs: Date.now() - started,
-      error: message,
-    };
+    return result({ error: describeFailure(error) });
   }
+}
+
+class OffHostRedirect extends Error {
+  readonly host: string;
+  constructor(host: string) {
+    super(`Redirects off-host to ${host}`);
+    this.host = host;
+  }
+}
+
+function describeFailure(error: unknown): string {
+  if (error instanceof BlockedAddressError) {
+    // A hostname that resolved only to private addresses reads like one that
+    // does not exist, so this cannot be used to map internal DNS names.
+    return error.stage === 'dns' ? 'Host not found' : error.message;
+  }
+  if (error instanceof UpstreamError) {
+    if (error.code === 'too-many-redirects') return `More than ${urlCheckConfig().maxRedirects} redirects`;
+    if (error.code === 'timeout') return 'Timed out';
+    if (error.code === 'aborted') return 'Cancelled';
+    return error.message;
+  }
+  const code = (error as NodeJS.ErrnoException)?.code ?? '';
+  if (code === 'ENOTFOUND' || code.startsWith('EAI_')) return 'Host not found';
+  if (code === 'ECONNREFUSED') return 'Connection refused';
+  if (code === 'ECONNRESET') return 'Connection reset';
+  if (/CERT|SSL|TLS|SELF_SIGNED|ALTNAME/i.test(code)) return 'HTTPS certificate could not be verified';
+  return 'Could not connect';
 }
