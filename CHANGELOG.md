@@ -1,9 +1,113 @@
 # Changelog
 
-All notable changes to the Sitemap Tools Suite will be documented in this file.
+All notable changes to Sitemap Tools Suite are documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.4.0] - Unreleased
+
+Release preparation: a server-side safety review with tests for every
+property, an end-to-end run of every tab, the bugs both turned up, and a
+framework upgrade that clears the published advisories.
+
+### Security
+
+- **Outbound requests are pinned to the address that was validated.** Both
+  outbound routes now use one module, `src/lib/safeFetch.ts`, built on
+  `node:http` with connection agents that resolve DNS once, validate every
+  answer and dial the validated address, on every redirect hop.
+- **Proxy variables could bypass the DNS check.** axios honoured `HTTPS_PROXY`,
+  so on a host with a proxy configured the check never ran for `https://`
+  URLs: the proxy resolved the target itself. axios is removed; `node:http`
+  ignores proxy variables.
+- **Connect time was unbounded.** axios's timeout started only once a socket
+  connected, so a hung DNS lookup or a blackholed connection could hold a
+  request for minutes. One deadline now covers DNS, connect and headers, and
+  `FETCH_TOTAL_TIMEOUT` (25 s) bounds a whole fetch including redirects.
+- **Many clients could point the app at one site.** New per-destination budgets
+  shared by all clients: `FETCH_HOST_MAX_REQUESTS` (120 per minute) and
+  `URL_CHECK_HOST_MAX` (200 URLs per minute). Redirect hops are charged to the
+  host they reach.
+- **Request bodies were buffered before their size was checked.** A chunked
+  request without `Content-Length` could make a self-hosted server hold any
+  amount in memory; bodies are now read under a cap.
+- **Internal DNS names could be enumerated.** A hostname resolving to a private
+  address got a distinct error; it now reads exactly like a host that does not
+  exist.
+- IPv6 callers are rate limited per `/64` rather than per address.
+- Status checks have a deadline per URL covering every hop and one per run, and
+  stop when the browser stops reading; the fetch route cancels its upstream
+  request when the caller disconnects.
+- The preview only renders `http` and `https` URLs as links. A `javascript:`
+  URL in a sitemap used to become a clickable link in this page's origin.
+- The production Content-Security-Policy drops `'unsafe-eval'`.
+- Every Next.js 14 release is affected by published advisories, including
+  critical ones. Upgrading to Next.js 16.4.6 and patched versions elsewhere
+  leaves one low-severity production advisory (fast-xml-parser's `stopNodes`
+  option, which this app does not use).
+
+### Added
+
+- Gzipped sitemaps (`.xml.gz`): uploads are inflated in the browser, capped at
+  the protocol's 50 MB, and fetched files are inflated on the server under the
+  same size cap as everything else.
+- Sitemap indexes that list other indexes are followed, with a cycle guard and
+  a depth limit, and reported because Google does not support them.
+- Text URL lists work when fetched by URL, as index children, and in Compare
+  and Merge.
+- XML that is not well-formed is reported with its line and column, alongside
+  any entries a lenient parse could recover.
+- A validation finding for URLs that are not `http` or `https`.
+- On Vercel, canonical URLs, `robots.txt` and `sitemap.xml` use the assigned
+  production domain when `NEXT_PUBLIC_SITE_URL` is unset.
+- `npm run e2e`: an end-to-end run of every tab at 1280 and 390 pixels against
+  the production build, with fixtures served locally through an injectable
+  network seam. `E2E_DEV=1` runs it against `next dev`.
+- Route, safety and regression tests: 337 tests in 24 files, up from 187 in 14.
+- CI runs `npm run verify` on Node 20 and 22.
+
+### Fixed
+
+- Saving one sitemap too large for browser storage erased every sitemap saved
+  before it.
+- The History tab and the theme control crashed when the browser blocked site
+  data, because reading `window.localStorage` itself throws.
+- A child of a sitemap index that was itself an index had its child sitemap
+  URLs listed as pages.
+- The validator's uppercase-host finding could never fire, and a `javascript:`
+  URL counted as an extra hostname.
+- The Clean tab's default-port rule could never fire, yet every URL was
+  re-serialised, so default ports vanished and bare domains gained a slash with
+  every rule switched off and no reason listed.
+- robots.txt groups naming the same crawler were not merged, as Google merges
+  them, so rules in a second group were ignored. A group for `bot` matched
+  every crawler, and the other-host count stopped at 50.
+- At laptop widths the twelve tabs did not fit: icons collapsed and labels
+  overlapped. They now form a grid of up to six columns.
+- Typing a chunk size on the Split tab froze the page for seconds on a large
+  sitemap, because every intermediate value rendered a row per part.
+- CSV to XML still ended with a blocking `alert()`, although the 1.1.0 entry
+  below says every alert was replaced. It is now a toast.
+- Compare and Merge labelled a file that loaded with warnings as one that could
+  not be used.
+- The status check requested a URL listed twice in the sitemap twice.
+- Validation messages read "1 entries are not absolute URLs".
+- An invalid numeric setting became `NaN`, which made every fetch time out
+  instantly or every request count as over the limit; it now falls back to the
+  default.
+- The Docker image's health check could never connect: the standalone server
+  bound to the container's hostname, not `0.0.0.0`.
+- `/api/health` reported a hard-coded version outside `npm start`.
+- `scripts/test-rate-limit.sh` stopped after its first request.
+
+### Changed
+
+- Next.js 16, React 19, ESLint 9 with the flat config, Vitest 4 and
+  lucide-react 1. The Docker image uses Node 22; Node 20.19 or newer is
+  required.
+- Planning documents (the roadmap and the design mockups) moved to `docs/`;
+  `scripts/deploy.sh` moved to `docs/archive/`.
 
 ## [1.3.0] - 2026-08-04
 
@@ -307,134 +411,4 @@ NEXT_PUBLIC_MAX_SITEMAPS=50
 - Memoized results
 - Optimized bundle size
 
----
-
-## Future Versions (Roadmap)
-
-### [1.1.0] - Planned
-
-#### Features Under Consideration
-- [ ] URL Status Checker
-  - Check HTTP status codes
-  - Identify broken links
-  - Response time measurement
-  - Bulk URL validation
-
-- [ ] Sitemap Validator
-  - Google guidelines validation
-  - Bing guidelines validation
-  - Protocol compliance check
-  - Best practices recommendations
-
-- [ ] Enhanced Analytics
-  - Historical trend tracking
-  - Export analytics reports
-  - Custom date range filtering
-  - Advanced visualizations
-
-### [1.2.0] - Planned
-
-#### Features Under Consideration
-- [ ] Image & Video Sitemap Support
-  - Parse image sitemap extensions
-  - Parse video sitemap extensions
-  - Extract media metadata
-  - Media-specific analytics
-
-- [ ] Sitemap Splitter
-  - Split large sitemaps by size
-  - Split by domain
-  - Split by priority
-  - Custom split rules
-
-- [ ] Scheduled Monitoring
-  - Track sitemap changes over time
-  - Email notifications
-  - Change history
-  - Automated comparisons
-
-### [2.0.0] - Future
-
-#### Features Under Consideration
-- [ ] API Access
-  - RESTful API endpoints
-  - Authentication system
-  - Rate limiting
-  - API documentation
-
-- [ ] Sitemap Generator
-  - Generate from URL lists
-  - Crawl website option
-  - Auto-detect change frequency
-  - Priority suggestion
-
-- [ ] Advanced Features
-  - Batch processing queue
-  - Custom export templates
-  - Webhook integrations
-  - Database storage option
-
----
-
-## Version History
-
-### How to Read Version Numbers
-
-Given a version number MAJOR.MINOR.PATCH:
-
-- **MAJOR**: Incompatible API changes
-- **MINOR**: New features (backward compatible)
-- **PATCH**: Bug fixes (backward compatible)
-
-### Release Notes
-
-Each release includes:
-- **Added**: New features
-- **Changed**: Changes to existing features
-- **Deprecated**: Features that will be removed
-- **Removed**: Features that were removed
-- **Fixed**: Bug fixes
-- **Security**: Security improvements
-
----
-
-## Support & Contribution
-
-### Reporting Issues
-Please report bugs and feature requests via GitHub Issues.
-
-### Contributing
-See CONTRIBUTING.md for contribution guidelines.
-
-### Versioning
-This project follows semantic versioning. See [semver.org](https://semver.org/) for details.
-
----
-
-## Upgrade Guide
-
-### From 0.x to 1.0.0
-This is the initial release. No upgrade path needed.
-
-### Future Upgrades
-Upgrade guides will be provided for major version changes.
-
----
-
-## Credits
-
-### Libraries Used
-- Next.js - React framework
-- TypeScript - Type safety
-- Tailwind CSS - Styling
-- fast-xml-parser - XML parsing
-- papaparse - CSV parsing
-- axios - HTTP client
-- lucide-react - Icons
-
-### Inspiration
-Built to solve real-world sitemap management challenges in SEO and web development.
-
----
-
-**[1.0.0]**: 2024-01-15
+[1.4.0]: https://github.com/Primus-Izzy/Site-Map-to-CSV-Converter/compare/a275bf8...release-prep
