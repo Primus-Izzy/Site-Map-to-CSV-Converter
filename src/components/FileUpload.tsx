@@ -5,6 +5,7 @@ import { Upload, File } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Card } from '@/components/ui/card';
 import { toast } from '@/components/ui/use-toast';
+import { readSitemapFile, SITEMAP_FILE_ACCEPT, SITEMAP_FILE_PATTERN } from '@/lib/fileReading';
 
 interface FileUploadProps {
   onFileSelect: (content: string, filename: string) => void;
@@ -45,6 +46,8 @@ export function FileUpload({ onFileSelect, disabled }: FileUploadProps) {
     if (files && files.length > 0) {
       handleFile(files[0]);
     }
+    // Clear it so choosing the same file again (after editing it) still loads.
+    e.target.value = '';
   };
 
   const handleFile = (file: File) => {
@@ -60,31 +63,27 @@ export function FileUpload({ onFileSelect, disabled }: FileUploadProps) {
       return;
     }
 
-    if (!/\.(xml|txt)$/i.test(file.name)) {
+    if (!SITEMAP_FILE_PATTERN.test(file.name)) {
       toast({
         variant: 'destructive',
         title: 'Unsupported file',
-        description: 'Choose a .xml sitemap or a .txt URL list.',
+        description: 'Choose a .xml sitemap, a .xml.gz, or a .txt URL list.',
       });
       return;
     }
 
     setSelectedFile(file.name);
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const content = e.target?.result as string;
-      onFileSelect(content, file.name);
-    };
-    reader.onerror = () => {
-      toast({
-        variant: 'destructive',
-        title: 'Error reading file',
-        description: 'Failed to read the selected file. Please try again.',
+    readSitemapFile(file)
+      .then((content) => onFileSelect(content, file.name))
+      .catch((error: unknown) => {
+        toast({
+          variant: 'destructive',
+          title: 'Could not read the file',
+          description: error instanceof Error ? error.message : 'Please try again.',
+        });
+        setSelectedFile(null);
       });
-      setSelectedFile(null);
-    };
-    reader.readAsText(file);
   };
 
   const handleClick = () => {
@@ -135,10 +134,11 @@ export function FileUpload({ onFileSelect, disabled }: FileUploadProps) {
             <Upload className="w-12 h-12 text-muted-foreground" />
             <div>
               <p className="font-medium">
-                Drag and drop your sitemap.xml file here
+                Drag and drop a sitemap here
               </p>
               <p className="text-sm text-muted-foreground mt-1">
-                or click to browse (max {Math.round(parseInt(process.env.NEXT_PUBLIC_MAX_FILE_SIZE || '10485760', 10) / 1024 / 1024)}MB)
+                .xml, .xml.gz or a .txt URL list, or click to browse (max{' '}
+                {Math.round(parseInt(process.env.NEXT_PUBLIC_MAX_FILE_SIZE || '10485760', 10) / 1024 / 1024)}MB)
               </p>
             </div>
           </>
@@ -146,7 +146,7 @@ export function FileUpload({ onFileSelect, disabled }: FileUploadProps) {
         <input
           ref={fileInputRef}
           type="file"
-          accept=".xml,.txt,application/xml,text/xml,text/plain"
+          accept={SITEMAP_FILE_ACCEPT}
           onChange={handleFileInput}
           className="sr-only"
           tabIndex={-1}

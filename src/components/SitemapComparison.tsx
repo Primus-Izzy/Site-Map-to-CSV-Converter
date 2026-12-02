@@ -4,7 +4,8 @@ import * as React from 'react';
 import { GitCompare, Upload, Download } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { parseSitemap } from '@/lib/sitemapParser';
+import { parseSitemapFile } from '@/lib/sitemapParser';
+import { readSitemapFile, SITEMAP_FILE_ACCEPT } from '@/lib/fileReading';
 import { compareSitemaps, generateComparisonReport, type ComparisonResult } from '@/lib/sitemapComparer';
 import type { SitemapEntry } from '@/types/sitemap';
 
@@ -21,6 +22,9 @@ export function SitemapComparison({ loaded }: SitemapComparisonProps = {}) {
   const [comparisonResult, setComparisonResult] =
     React.useState<ComparisonResult | null>(null);
   const [fileErrors, setFileErrors] = React.useState<string[]>([]);
+  // Messages about a file that loaded anyway, such as skipped lines. They are
+  // not the same as a file that could not be used, and were labelled as one.
+  const [fileWarnings, setFileWarnings] = React.useState<string[]>([]);
 
   const oldFileRef = React.useRef<HTMLInputElement>(null);
   const newFileRef = React.useRef<HTMLInputElement>(null);
@@ -36,11 +40,11 @@ export function SitemapComparison({ loaded }: SitemapComparisonProps = {}) {
     // another, and the report download wrote the stale pair.
     setComparisonResult(null);
     setFileErrors([]);
+    setFileWarnings([]);
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const content = e.target?.result as string;
-      const result = parseSitemap(content);
+    readSitemapFile(file).then((content) => {
+      // A .txt URL list is a sitemap too; parseSitemap alone rejected it.
+      const result = parseSitemapFile(content, file.name);
 
       if (result.isSitemapIndex) {
         setEntries([]);
@@ -53,15 +57,17 @@ export function SitemapComparison({ loaded }: SitemapComparisonProps = {}) {
       // Parse errors were being discarded, so an HTML page or a malformed file
       // looked identical to an empty one.
       if (result.errors.length > 0) {
-        setFileErrors(result.errors.map((message) => `${file.name}: ${message}`));
+        const messages = result.errors.map((message) => `${file.name}: ${message}`);
+        if (result.entries.length > 0) setFileWarnings(messages);
+        else setFileErrors(messages);
       }
       setEntries(result.entries);
-    };
-    reader.onerror = () => {
+    }, (error: unknown) => {
       setEntries([]);
-      setFileErrors([`Could not read ${file.name}. Try selecting it again.`]);
-    };
-    reader.readAsText(file);
+      setFileErrors([
+        `Could not read ${file.name}: ${error instanceof Error ? error.message : 'try selecting it again.'}`,
+      ]);
+    });
   };
 
   const handleCompare = () => {
@@ -126,6 +132,7 @@ export function SitemapComparison({ loaded }: SitemapComparisonProps = {}) {
                   setOldFileName(loaded.label);
                   setComparisonResult(null);
                   setFileErrors([]);
+                  setFileWarnings([]);
                 }}
                 variant="ghost"
                 size="sm"
@@ -137,10 +144,12 @@ export function SitemapComparison({ loaded }: SitemapComparisonProps = {}) {
             <input
               ref={oldFileRef}
               type="file"
-              accept=".xml,.txt"
+              accept={SITEMAP_FILE_ACCEPT}
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) handleFileUpload(file, setOldSitemap, setOldFileName);
+                // Clear it so choosing the same file again still fires a change.
+                e.target.value = '';
               }}
               className="hidden"
             />
@@ -177,6 +186,7 @@ export function SitemapComparison({ loaded }: SitemapComparisonProps = {}) {
                   setNewFileName(loaded.label);
                   setComparisonResult(null);
                   setFileErrors([]);
+                  setFileWarnings([]);
                 }}
                 variant="ghost"
                 size="sm"
@@ -188,10 +198,11 @@ export function SitemapComparison({ loaded }: SitemapComparisonProps = {}) {
             <input
               ref={newFileRef}
               type="file"
-              accept=".xml,.txt"
+              accept={SITEMAP_FILE_ACCEPT}
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) handleFileUpload(file, setNewSitemap, setNewFileName);
+                e.target.value = '';
               }}
               className="hidden"
             />
@@ -220,8 +231,22 @@ export function SitemapComparison({ loaded }: SitemapComparisonProps = {}) {
           >
             <p className="font-medium text-destructive">That file could not be used</p>
             <ul className="mt-1 list-inside list-disc space-y-1 text-muted-foreground">
-              {fileErrors.map((message) => (
-                <li key={message}>{message}</li>
+              {fileErrors.map((message, index) => (
+                <li key={index}>{message}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {fileWarnings.length > 0 && (
+          <div
+            role="status"
+            className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm"
+          >
+            <p className="font-medium text-warning">Loaded, with notes</p>
+            <ul className="mt-1 list-inside list-disc space-y-1 text-muted-foreground">
+              {fileWarnings.map((message, index) => (
+                <li key={index}>{message}</li>
               ))}
             </ul>
           </div>

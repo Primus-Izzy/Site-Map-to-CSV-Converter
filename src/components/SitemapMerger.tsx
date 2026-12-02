@@ -4,7 +4,8 @@ import * as React from 'react';
 import { Merge, Upload, X, Download } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { parseSitemap } from '@/lib/sitemapParser';
+import { parseSitemapFile } from '@/lib/sitemapParser';
+import { readSitemapFile, SITEMAP_FILE_ACCEPT } from '@/lib/fileReading';
 import { mergeSitemaps, type MergeResult } from '@/lib/sitemapMerger';
 import { generateSitemapXML, downloadXML } from '@/lib/sitemapGenerator';
 import type { SitemapEntry } from '@/types/sitemap';
@@ -28,6 +29,8 @@ export function SitemapMerger({ loaded }: SitemapMergerProps = {}) {
     sortByPriority: boolean;
   } | null>(null);
   const [fileErrors, setFileErrors] = React.useState<string[]>([]);
+  // Messages about files that were added anyway, such as skipped lines.
+  const [fileWarnings, setFileWarnings] = React.useState<string[]>([]);
   const [removeDuplicates, setRemoveDuplicates] = React.useState(true);
   const [sortByPriority, setSortByPriority] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -48,12 +51,12 @@ export function SitemapMerger({ loaded }: SitemapMergerProps = {}) {
     if (!files) return;
 
     setFileErrors([]);
+    setFileWarnings([]);
 
     Array.from(files).forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const content = event.target?.result as string;
-        const result = parseSitemap(content);
+      readSitemapFile(file).then((content) => {
+        // A .txt URL list is a sitemap too; parseSitemap alone rejected it.
+        const result = parseSitemapFile(content, file.name);
 
         if (result.isSitemapIndex) {
           setFileErrors((prev) => [
@@ -72,7 +75,7 @@ export function SitemapMerger({ loaded }: SitemapMergerProps = {}) {
         }
 
         if (result.errors.length > 0) {
-          setFileErrors((prev) => [...prev, `${file.name}: ${result.errors.join('; ')}`]);
+          setFileWarnings((prev) => [...prev, `${file.name}: ${result.errors.join('; ')}`]);
         }
 
         setSitemaps((prev) => [
@@ -82,11 +85,12 @@ export function SitemapMerger({ loaded }: SitemapMergerProps = {}) {
             entries: result.entries,
           },
         ]);
-      };
-      reader.onerror = () => {
-        setFileErrors((prev) => [...prev, `Could not read ${file.name}. Try selecting it again.`]);
-      };
-      reader.readAsText(file);
+      }, (error: unknown) => {
+        setFileErrors((prev) => [
+          ...prev,
+          `Could not read ${file.name}: ${error instanceof Error ? error.message : 'try selecting it again.'}`,
+        ]);
+      });
     });
 
     // Reset input
@@ -151,6 +155,7 @@ export function SitemapMerger({ loaded }: SitemapMergerProps = {}) {
                     : [...prev, { name: loaded.label, entries: loaded.entries }]
                 );
                 setFileErrors([]);
+                setFileWarnings([]);
               }}
             >
               Add the loaded sitemap ({loaded.entries.length.toLocaleString()} URLs)
@@ -159,7 +164,7 @@ export function SitemapMerger({ loaded }: SitemapMergerProps = {}) {
           <input
             ref={fileInputRef}
             type="file"
-            accept=".xml,.txt"
+            accept={SITEMAP_FILE_ACCEPT}
             multiple
             onChange={handleFileUpload}
             className="hidden"
@@ -248,8 +253,22 @@ export function SitemapMerger({ loaded }: SitemapMergerProps = {}) {
           >
             <p className="font-medium text-destructive">Some files could not be used</p>
             <ul className="mt-1 list-inside list-disc space-y-1 text-muted-foreground">
-              {fileErrors.map((message) => (
-                <li key={message}>{message}</li>
+              {fileErrors.map((message, index) => (
+                <li key={index}>{message}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {fileWarnings.length > 0 && (
+          <div
+            role="status"
+            className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm"
+          >
+            <p className="font-medium text-warning">Added, with notes</p>
+            <ul className="mt-1 list-inside list-disc space-y-1 text-muted-foreground">
+              {fileWarnings.map((message, index) => (
+                <li key={index}>{message}</li>
               ))}
             </ul>
           </div>
