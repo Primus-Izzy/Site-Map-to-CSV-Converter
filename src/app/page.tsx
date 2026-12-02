@@ -155,7 +155,7 @@ export default function Home() {
           <div className="text-center space-y-4">
             <div className="flex items-center justify-center gap-2">
               <FileText className="w-10 h-10 text-primary" aria-hidden="true" />
-              <h1 className="text-4xl font-bold tracking-tight">
+              <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
                 Sitemap Tools Suite
               </h1>
             </div>
@@ -166,53 +166,56 @@ export default function Home() {
 
           {/* Tabbed Interface */}
           <Tabs defaultValue="converter" className="w-full">
-            <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 lg:grid-cols-12 mb-8">
+            {/* Twelve tabs cannot share one row at laptop widths: squeezed into
+                twelve columns, the icons collapsed to nothing and the longer
+                labels spilled into their neighbours. Six per row fits from 1024px. */}
+            <TabsList className="mb-8 grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
               <TabsTrigger value="converter">
-                <FileText className="w-4 h-4 mr-2" aria-hidden="true" />
+                <FileText className="h-4 w-4" aria-hidden="true" />
                 Converter
               </TabsTrigger>
               <TabsTrigger value="analytics">
-                <BarChart3 className="w-4 h-4 mr-2" aria-hidden="true" />
+                <BarChart3 className="h-4 w-4" aria-hidden="true" />
                 Analytics
               </TabsTrigger>
               <TabsTrigger value="validate">
-                <ShieldCheck className="w-4 h-4 mr-2" aria-hidden="true" />
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                 Validate
               </TabsTrigger>
               <TabsTrigger value="answer-engine">
-                <Sparkles className="w-4 h-4 mr-2" aria-hidden="true" />
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
                 AI Readiness
               </TabsTrigger>
               <TabsTrigger value="status">
-                <Activity className="w-4 h-4 mr-2" aria-hidden="true" />
+                <Activity className="h-4 w-4" aria-hidden="true" />
                 Status
               </TabsTrigger>
               <TabsTrigger value="robots">
-                <FileSearch className="w-4 h-4 mr-2" aria-hidden="true" />
+                <FileSearch className="h-4 w-4" aria-hidden="true" />
                 robots.txt
               </TabsTrigger>
               <TabsTrigger value="clean">
-                <Wand2 className="w-4 h-4 mr-2" aria-hidden="true" />
+                <Wand2 className="h-4 w-4" aria-hidden="true" />
                 Clean
               </TabsTrigger>
               <TabsTrigger value="split">
-                <Scissors className="w-4 h-4 mr-2" aria-hidden="true" />
+                <Scissors className="h-4 w-4" aria-hidden="true" />
                 Split
               </TabsTrigger>
               <TabsTrigger value="history">
-                <Clock className="w-4 h-4 mr-2" aria-hidden="true" />
+                <Clock className="h-4 w-4" aria-hidden="true" />
                 History
               </TabsTrigger>
               <TabsTrigger value="csv-to-sitemap">
-                <Repeat className="w-4 h-4 mr-2" aria-hidden="true" />
+                <Repeat className="h-4 w-4" aria-hidden="true" />
                 CSV to XML
               </TabsTrigger>
               <TabsTrigger value="compare">
-                <GitCompare className="w-4 h-4 mr-2" aria-hidden="true" />
+                <GitCompare className="h-4 w-4" aria-hidden="true" />
                 Compare
               </TabsTrigger>
               <TabsTrigger value="merge">
-                <Merge className="w-4 h-4 mr-2" aria-hidden="true" />
+                <Merge className="h-4 w-4" aria-hidden="true" />
                 Merge
               </TabsTrigger>
             </TabsList>
@@ -451,8 +454,8 @@ export default function Home() {
           {/* Footer */}
           <div className="text-center text-sm text-muted-foreground pt-8 border-t space-y-1">
             <p>
-              Supports standard sitemaps and sitemap index files. Maximum file size:{' '}
-              {maxFileSizeMB}MB
+              Reads XML sitemaps, sitemap indexes, gzipped sitemaps and plain-text URL lists.
+              Maximum upload size: {maxFileSizeMB}MB
             </p>
             <p>Uploaded files are parsed in your browser and never stored on the server.</p>
           </div>
