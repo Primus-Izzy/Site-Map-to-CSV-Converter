@@ -5,12 +5,14 @@ import { Upload, ArrowRight, FileText } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { toast } from '@/components/ui/use-toast';
 import { parseCSVToSitemapEntries, generateSitemapXML, downloadXML, generateSitemapFilename } from '@/lib/sitemapGenerator';
 
 export function CSVToSitemap() {
   const [csvFile, setCsvFile] = React.useState<string | null>(null);
   const [fileName, setFileName] = React.useState<string>('');
   const [errors, setErrors] = React.useState<string[]>([]);
+  const [errorTotal, setErrorTotal] = React.useState(0);
   const [urlCount, setUrlCount] = React.useState<number>(0);
   const [processing, setProcessing] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -19,9 +21,12 @@ export function CSVToSitemap() {
     const files = e.target.files;
     if (files && files.length > 0) {
       const file = files[0];
+      // Clear it so choosing the same file again (after editing it) still loads.
+      e.target.value = '';
 
-      if (!file.name.endsWith('.csv')) {
+      if (!/\.csv$/i.test(file.name)) {
         setErrors(['Please upload a CSV file']);
+        setErrorTotal(1);
         return;
       }
 
@@ -31,18 +36,17 @@ export function CSVToSitemap() {
       reader.onload = (event) => {
         const content = event.target?.result as string;
         setCsvFile(content);
-        setErrors([]);
 
         // Preview the CSV
         const result = parseCSVToSitemapEntries(content);
         setUrlCount(result.entries.length);
-        if (result.errors.length > 0) {
-          setErrors(result.errors.slice(0, 5)); // Show first 5 errors
-        }
+        setErrors(result.errors.slice(0, 5));
+        setErrorTotal(result.errors.length);
       };
 
       reader.onerror = () => {
         setErrors(['Error reading file']);
+        setErrorTotal(1);
       };
 
       reader.readAsText(file);
@@ -58,6 +62,7 @@ export function CSVToSitemap() {
 
       if (result.entries.length === 0) {
         setErrors(['No valid URLs found in CSV']);
+        setErrorTotal(1);
         setProcessing(false);
         return;
       }
@@ -66,10 +71,15 @@ export function CSVToSitemap() {
       const filename = generateSitemapFilename('converted_sitemap');
       downloadXML(xmlContent, filename);
 
-      // Show success
-      alert(`Successfully converted ${result.entries.length} URLs to sitemap!`);
+      // A toast rather than alert(), which blocks the page and cannot be
+      // styled or announced politely.
+      toast({
+        title: `Converted ${result.entries.length.toLocaleString()} URL${result.entries.length === 1 ? '' : 's'}`,
+        description: `Saved as ${filename}.`,
+      });
     } catch (error) {
       setErrors([`Conversion error: ${error instanceof Error ? error.message : 'Unknown error'}`]);
+      setErrorTotal(1);
     } finally {
       setProcessing(false);
     }
@@ -94,7 +104,7 @@ export function CSVToSitemap() {
               <div>
                 <p className="font-medium">{fileName}</p>
                 <p className="text-sm text-muted-foreground mt-1">
-                  {urlCount} URLs found
+                  {urlCount.toLocaleString()} URL{urlCount === 1 ? '' : 's'} found
                 </p>
               </div>
               <Button
@@ -135,8 +145,10 @@ export function CSVToSitemap() {
                 {errors.map((error, index) => (
                   <li key={index}>{error}</li>
                 ))}
-                {errors.length === 5 && (
-                  <li className="text-xs">... and more errors</li>
+                {errorTotal > errors.length && (
+                  <li className="text-xs">
+                    and {(errorTotal - errors.length).toLocaleString()} more
+                  </li>
                 )}
               </ul>
             </AlertDescription>
@@ -147,7 +159,7 @@ export function CSVToSitemap() {
           <div className="flex items-center justify-center gap-4 pt-2">
             <div className="text-center">
               <div className="text-sm text-muted-foreground">CSV File</div>
-              <div className="font-medium">{urlCount} URLs</div>
+              <div className="font-medium">{urlCount.toLocaleString()} URL{urlCount === 1 ? '' : 's'}</div>
             </div>
             <ArrowRight className="w-5 h-5 text-muted-foreground" />
             <div className="text-center">
