@@ -173,6 +173,10 @@ much traffic a stranger can direct at a third party through your deployment.
 **XXE.** `fast-xml-parser` does not resolve external entities, so `SYSTEM`
 entities pointing at local files are inert. There is a regression test.
 
+**Links from untrusted files.** Sitemap URLs are only rendered as clickable
+links when they are `http` or `https`; anything else, including `javascript:`
+and relative URLs, is shown as text.
+
 **CSV injection.** A cell beginning `=`, `+`, `-`, `@`, tab, carriage return or
 `|`, after any leading whitespace, is prefixed with a single quote, because
 spreadsheets execute such cells as formulas on open.
@@ -222,7 +226,7 @@ request. Production dependencies are kept small: Next.js, React,
 
 ## Pre-deployment checklist
 
-- [ ] `NEXT_PUBLIC_SITE_URL` set to the real domain
+- [ ] `NEXT_PUBLIC_SITE_URL` set to the real domain (on Vercel the assigned production domain is used if it is unset)
 - [ ] `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` set on serverless hosts
 - [ ] `RATE_LIMIT_TRUSTED_HEADER` matches the proxy in front of the app
 - [ ] HTTPS enforced by the host or proxy
