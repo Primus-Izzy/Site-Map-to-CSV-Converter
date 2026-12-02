@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import type { SitemapEntry } from '@/types/sitemap';
-import { formatDate } from '@/lib/utils';
+import { formatDate, isValidUrl } from '@/lib/utils';
 
 interface DataPreviewProps {
   entries: SitemapEntry[];
@@ -75,14 +75,21 @@ export function DataPreview({ entries, totalUrls }: DataPreviewProps) {
                 <tr key={startIndex + index} className="border-b hover:bg-muted/50">
                   <td className="p-2 tabular text-muted-foreground">{startIndex + index + 1}</td>
                   <td className="p-2 max-w-md truncate">
-                    <a
-                      href={entry.loc}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-primary hover:underline"
-                    >
-                      {entry.loc}
-                    </a>
+                    {/* Sitemap content is untrusted. Only http(s) URLs become
+                        links: a javascript: URL would run in this page, and a
+                        relative one would navigate within the app. */}
+                    {isValidUrl(entry.loc) ? (
+                      <a
+                        href={entry.loc}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary hover:underline"
+                      >
+                        {entry.loc}
+                      </a>
+                    ) : (
+                      <span className="text-muted-foreground">{entry.loc}</span>
+                    )}
                   </td>
                   <td className="p-2 whitespace-nowrap tabular">{formatDate(entry.lastmod)}</td>
                   <td className="p-2">{entry.changefreq || 'N/A'}</td>
