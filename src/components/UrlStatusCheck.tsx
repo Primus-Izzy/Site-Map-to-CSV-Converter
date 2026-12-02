@@ -59,7 +59,11 @@ export function UrlStatusCheck({ entries }: UrlStatusCheckProps) {
   const sample = React.useMemo(() => {
     let host: string | null = null;
     const picked: string[] = [];
+    const seen = new Set<string>();
     for (const entry of entries) {
+      // A URL listed twice is checked once.
+      if (seen.has(entry.loc)) continue;
+      seen.add(entry.loc);
       let parsed: URL;
       try {
         parsed = new URL(entry.loc);
