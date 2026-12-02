@@ -23,6 +23,10 @@ type Mode = 'size' | 'domain';
 
 // The protocol caps a single sitemap at 50,000 URLs.
 const PROTOCOL_LIMIT = 50000;
+// Rows rendered in the parts table. A tiny chunk size on a large sitemap means
+// tens of thousands of parts, and rendering a row each froze the page; typing
+// "10000" passes through "1" on the way.
+const VISIBLE_PARTS = 200;
 
 interface Part {
   name: string;
@@ -35,7 +39,10 @@ export function SitemapSplitter({ entries }: SitemapSplitterProps) {
   const [chunkSizeText, setChunkSizeText] = React.useState(String(PROTOCOL_LIMIT));
   const [baseUrl, setBaseUrl] = React.useState('');
 
-  const chunkSize = Number.parseInt(chunkSizeText, 10);
+  // The parts follow the typed value at low priority, so keystrokes are never
+  // held up by recomputing and re-rendering the table.
+  const deferredChunkSizeText = React.useDeferredValue(chunkSizeText);
+  const chunkSize = Number.parseInt(deferredChunkSizeText, 10);
   const chunkSizeValid = Number.isFinite(chunkSize) && chunkSize > 0 && chunkSize <= PROTOCOL_LIMIT;
 
   const parts = React.useMemo<Part[]>(() => {
@@ -209,6 +216,12 @@ export function SitemapSplitter({ entries }: SitemapSplitterProps) {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            {parts.length > VISIBLE_PARTS && (
+              <p className="text-xs text-muted-foreground">
+                Showing the first {VISIBLE_PARTS} of {parts.length.toLocaleString()} files. The
+                index lists all of them; choose a larger size to download every part from here.
+              </p>
+            )}
             <div className="max-h-80 overflow-y-auto rounded-lg border">
               <table className="w-full text-sm">
                 <caption className="sr-only">Split parts and their download links</caption>
@@ -226,7 +239,7 @@ export function SitemapSplitter({ entries }: SitemapSplitterProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  {parts.map((part) => (
+                  {parts.slice(0, VISIBLE_PARTS).map((part) => (
                     <tr key={part.name} className="border-t">
                       <td className="p-2">
                         <span className="tabular text-xs">{part.name}</span>
