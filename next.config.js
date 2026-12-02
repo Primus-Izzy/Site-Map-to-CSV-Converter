@@ -16,7 +16,12 @@ const contentSecurityPolicy = [
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
-  'upgrade-insecure-requests',
+  // No upgrade-insecure-requests: every asset here is a relative, same-origin
+  // URL, so on https there is nothing to upgrade, and HSTS already keeps
+  // returning visitors on https. On a plain-http address other than localhost
+  // (a Docker container opened by IP) it made the browser request every
+  // script and stylesheet over https, which failed and left the page unstyled
+  // and inert.
 ].join('; ')
 
 // Set NEXT_PUBLIC_BASE_PATH to serve the app under a sub-path, e.g. "/tools" for
