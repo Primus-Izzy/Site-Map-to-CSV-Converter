@@ -38,3 +38,6 @@ next-env.d.ts
 
 # local build and test logs
 *.log
+
+# end-to-end run output
+/.e2e-output/

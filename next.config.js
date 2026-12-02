@@ -30,6 +30,8 @@ if (basePath && !basePath.startsWith('/')) {
 
 const nextConfig = {
   reactStrictMode: true,
+  // next dev otherwise writes an AGENTS.md into the repository on every run.
+  agentRules: false,
   poweredByHeader: false,
   compress: true,
   // Prefixes routes and every /_next/static asset URL. Without it the CSS and JS
