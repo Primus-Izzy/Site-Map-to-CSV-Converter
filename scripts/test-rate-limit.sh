@@ -1,14 +1,21 @@
 #!/bin/bash
 
 # Rate Limit Testing Script
-# Tests if rate limiting is working correctly
+# Sends more requests than the per-client limit allows and expects 429s.
+#
+#   scripts/test-rate-limit.sh [endpoint] [requests] [expected-limit] [sitemap-url]
+#
+# The defaults match the app's defaults: 60 fetches per client per 60 seconds.
+# Every request is a real fetch of the sitemap URL, so point it at a sitemap
+# you own.
 
 set -e
 
 # Configuration
 ENDPOINT="${1:-http://localhost:3000/api/fetch-sitemap}"
-REQUESTS="${2:-15}"
-EXPECTED_LIMIT="${3:-10}"
+REQUESTS="${2:-70}"
+EXPECTED_LIMIT="${3:-60}"
+SITEMAP_URL="${4:-https://example.com/sitemap.xml}"
 
 echo "============================================"
 echo "Rate Limit Testing Script"
@@ -31,32 +38,33 @@ for i in $(seq 1 $REQUESTS); do
 
   RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X POST "$ENDPOINT" \
     -H "Content-Type: application/json" \
-    -d '{"url":"https://example.com/sitemap.xml"}' 2>&1)
+    -d "{\"url\":\"$SITEMAP_URL\"}" 2>&1)
 
   HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE:" | cut -d: -f2)
 
-  if [ "$HTTP_CODE" = "200" ]; then
-    echo "  ✓ Status: 200 OK (Allowed)"
-    ((SUCCESS_COUNT++))
-  elif [ "$HTTP_CODE" = "429" ]; then
+  # Arithmetic expansion rather than ((COUNT++)): the latter returns a
+  # failing status when the old value is 0, which `set -e` treats as an error.
+  # Any answer other than 429 was let through by the limiter, even if the
+  # upstream fetch itself failed.
+  if [ "$HTTP_CODE" = "429" ]; then
     echo "  ✗ Status: 429 Too Many Requests (Rate Limited)"
-    ((BLOCKED_COUNT++))
+    BLOCKED_COUNT=$((BLOCKED_COUNT + 1))
+  elif [ -n "$HTTP_CODE" ] && [ "$HTTP_CODE" != "000" ]; then
+    echo "  ✓ Status: $HTTP_CODE (allowed by the limiter)"
+    SUCCESS_COUNT=$((SUCCESS_COUNT + 1))
   else
-    echo "  ⚠ Status: $HTTP_CODE (Error)"
-    ((ERROR_COUNT++))
+    echo "  ⚠ No response"
+    ERROR_COUNT=$((ERROR_COUNT + 1))
   fi
 
   echo ""
-
-  # Small delay between requests
-  sleep 0.5
 done
 
 echo "============================================"
 echo "Test Results"
 echo "============================================"
 echo "Total Requests:     $REQUESTS"
-echo "Successful (200):   $SUCCESS_COUNT"
+echo "Allowed:            $SUCCESS_COUNT"
 echo "Rate Limited (429): $BLOCKED_COUNT"
 echo "Errors:             $ERROR_COUNT"
 echo ""
