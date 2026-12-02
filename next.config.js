@@ -25,7 +25,7 @@ const contentSecurityPolicy = [
 ].join('; ')
 
 // Set NEXT_PUBLIC_BASE_PATH to serve the app under a sub-path, e.g. "/tools" for
-// contentika.com/tools. It must start with a slash and must not end with one.
+// example.com/tools. It must start with a slash and must not end with one.
 // Leave unset to serve from the domain root.
 const basePath = (process.env.NEXT_PUBLIC_BASE_PATH || '').replace(/\/$/, '')
 
