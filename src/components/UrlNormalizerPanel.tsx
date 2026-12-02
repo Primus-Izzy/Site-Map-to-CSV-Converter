@@ -99,8 +99,9 @@ export function UrlNormalizerPanel({ entries, onApply }: UrlNormalizerPanelProps
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
           The validator reports duplicates, fragments and inconsistent hosts. These rules
           fix them. Your original file is never touched: the result is a new set you can
-          export or carry into the other tabs. Two rules are off by default because only
-          you know whether the variants are genuinely the same page. A URL no rule applies
+          export or carry into the other tabs. Three rules start switched off: sorting
+          query parameters, and the two marked &ldquo;check first&rdquo;, because only you
+          know whether those variants are genuinely the same page. A URL no rule applies
           to is left exactly as written; one that is rewritten is also put in standard
           form (lowercase host, encoded spaces, a slash after a bare domain), and that is
           listed among the reasons when it changes anything.

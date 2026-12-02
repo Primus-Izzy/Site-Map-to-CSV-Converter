@@ -21,6 +21,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { parseSitemapFile, fetchAndParseSitemap, fetchSitemapIndex } from '@/lib/sitemapParser';
+import { MAX_UPLOAD_MB } from '@/lib/clientConfig';
 import type { SitemapEntry, ParseResult } from '@/types/sitemap';
 import {
   AlertCircle,
@@ -52,9 +53,6 @@ function EmptyTab({ Icon, message }: { Icon: LucideIcon; message: string }) {
   );
 }
 
-const maxFileSizeMB = Math.round(
-  parseInt(process.env.NEXT_PUBLIC_MAX_FILE_SIZE || '10485760', 10) / 1024 / 1024
-);
 
 export default function Home() {
   const [entries, setEntries] = React.useState<SitemapEntry[]>([]);
@@ -455,7 +453,7 @@ export default function Home() {
           <div className="text-center text-sm text-muted-foreground pt-8 border-t space-y-1">
             <p>
               Reads XML sitemaps, sitemap indexes, gzipped sitemaps and plain-text URL lists.
-              Maximum upload size: {maxFileSizeMB}MB
+              Maximum upload size: {MAX_UPLOAD_MB}MB
             </p>
             <p>Uploaded files are parsed in your browser and never stored on the server.</p>
           </div>

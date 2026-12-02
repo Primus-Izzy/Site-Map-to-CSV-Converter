@@ -1,4 +1,5 @@
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
+import { MAX_ENTRIES, MAX_SITEMAPS } from '@/lib/clientConfig';
 import type {
   SitemapEntry,
   SitemapIndexEntry,
@@ -15,13 +16,6 @@ import type {
 const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH || '').replace(/\/$/, '');
 export const API_FETCH_SITEMAP = `${BASE_PATH}/api/fetch-sitemap`;
 
-function positiveInt(raw: string | undefined, fallback: number): number {
-  const value = Number(raw);
-  return Number.isInteger(value) && value > 0 ? value : fallback;
-}
-
-const MAX_SITEMAPS = positiveInt(process.env.NEXT_PUBLIC_MAX_SITEMAPS, 50);
-const MAX_ENTRIES = positiveInt(process.env.NEXT_PUBLIC_MAX_ENTRIES, 250000);
 const CONCURRENT_LIMIT = 5;
 // A sitemap index listing another index is outside the protocol, but common
 // enough in the wild to follow. Three levels is far more than any real site

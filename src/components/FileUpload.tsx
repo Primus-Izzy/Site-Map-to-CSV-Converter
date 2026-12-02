@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { Card } from '@/components/ui/card';
 import { toast } from '@/components/ui/use-toast';
 import { readSitemapFile, SITEMAP_FILE_ACCEPT, SITEMAP_FILE_PATTERN } from '@/lib/fileReading';
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@/lib/clientConfig';
 
 interface FileUploadProps {
   onFileSelect: (content: string, filename: string) => void;
@@ -51,14 +52,11 @@ export function FileUpload({ onFileSelect, disabled }: FileUploadProps) {
   };
 
   const handleFile = (file: File) => {
-    const maxSize = parseInt(process.env.NEXT_PUBLIC_MAX_FILE_SIZE || '10485760', 10);
-
-    if (file.size > maxSize) {
-      const sizeMB = Math.round(maxSize / 1024 / 1024);
+    if (file.size > MAX_UPLOAD_BYTES) {
       toast({
         variant: 'destructive',
         title: 'File too large',
-        description: `File size exceeds ${sizeMB}MB limit`,
+        description: `File size exceeds ${MAX_UPLOAD_MB}MB limit`,
       });
       return;
     }
@@ -137,8 +135,7 @@ export function FileUpload({ onFileSelect, disabled }: FileUploadProps) {
                 Drag and drop a sitemap here
               </p>
               <p className="text-sm text-muted-foreground mt-1">
-                .xml, .xml.gz or a .txt URL list, or click to browse (max{' '}
-                {Math.round(parseInt(process.env.NEXT_PUBLIC_MAX_FILE_SIZE || '10485760', 10) / 1024 / 1024)}MB)
+                .xml, .xml.gz or a .txt URL list, or click to browse (max {MAX_UPLOAD_MB}MB)
               </p>
             </div>
           </>
