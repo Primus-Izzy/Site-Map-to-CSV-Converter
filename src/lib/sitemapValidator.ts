@@ -45,6 +45,10 @@ interface Bucket {
 
 const bucket = (): Bucket => ({ count: 0, samples: [] });
 
+/** "1 entry is" or "3 entries are": the report is read by people, so it should read right. */
+const count = (n: number, singular: string, plural: string) =>
+  `${n.toLocaleString()} ${n === 1 ? singular : plural}`;
+
 function add(b: Bucket, url: string): void {
   b.count++;
   // A URL listed three times is two duplicates but one example.
@@ -167,7 +171,7 @@ export function validateSitemap(entries: SitemapEntry[]): ValidationReport {
     'error',
     'Relative or malformed URLs',
     notAbsolute,
-    `${notAbsolute.count} entries are not absolute URLs.`,
+    `${count(notAbsolute.count, 'entry is not an absolute URL', 'entries are not absolute URLs')}.`,
     'The protocol requires a fully qualified URL including protocol and host. Crawlers skip entries they cannot resolve.'
   );
 
@@ -176,7 +180,7 @@ export function validateSitemap(entries: SitemapEntry[]): ValidationReport {
     'error',
     'URLs that are not http or https',
     notHttp,
-    `${notHttp.count} entries use a scheme other than http or https.`,
+    `${count(notHttp.count, 'entry uses', 'entries use')} a scheme other than http or https.`,
     'The protocol only allows http and https page URLs, so crawlers skip anything else. A javascript: or data: URL in a sitemap usually means the file was generated from unchecked input.'
   );
 
@@ -185,7 +189,7 @@ export function validateSitemap(entries: SitemapEntry[]): ValidationReport {
     'error',
     'URLs over 2,048 characters',
     tooLong,
-    `${tooLong.count} URLs exceed the 2,048 character limit.`,
+    `${count(tooLong.count, 'URL exceeds', 'URLs exceed')} the 2,048 character limit.`,
     'Entries longer than this are rejected by the protocol.'
   );
 
@@ -194,7 +198,7 @@ export function validateSitemap(entries: SitemapEntry[]): ValidationReport {
     'error',
     'URLs containing raw spaces',
     withSpaces,
-    `${withSpaces.count} URLs contain an unescaped space.`,
+    `${count(withSpaces.count, 'URL contains', 'URLs contain')} an unescaped space.`,
     'Spaces must be percent-encoded as %20, otherwise the entry may be dropped.'
   );
 
@@ -203,7 +207,7 @@ export function validateSitemap(entries: SitemapEntry[]): ValidationReport {
     'warning',
     'lastmod values that are not valid W3C dates',
     badLastmod,
-    `${badLastmod.count} lastmod values do not parse as W3C datetime.`,
+    `${count(badLastmod.count, 'lastmod value does', 'lastmod values do')} not parse as a W3C datetime.`,
     'Google ignores a lastmod it cannot parse, so the freshness signal is wasted.'
   );
 
@@ -212,7 +216,7 @@ export function validateSitemap(entries: SitemapEntry[]): ValidationReport {
     'warning',
     'Duplicate URLs',
     duplicates,
-    `${duplicates.count} URLs appear more than once.`,
+    `${count(duplicates.count, 'entry repeats a URL', 'entries repeat a URL')} listed earlier in the file.`,
     'Duplicates waste crawl budget and enlarge the file without adding coverage.'
   );
 
@@ -221,7 +225,7 @@ export function validateSitemap(entries: SitemapEntry[]): ValidationReport {
     'warning',
     'URLs served over HTTP',
     insecure,
-    `${insecure.count} URLs use http rather than https.`,
+    `${count(insecure.count, 'URL uses', 'URLs use')} http rather than https.`,
     'If the site redirects to https, each of these costs an extra round trip on every crawl.'
   );
 
@@ -230,7 +234,7 @@ export function validateSitemap(entries: SitemapEntry[]): ValidationReport {
     'warning',
     'URLs containing a fragment',
     withFragment,
-    `${withFragment.count} URLs include a # fragment.`,
+    `${count(withFragment.count, 'URL includes', 'URLs include')} a # fragment.`,
     'Crawlers discard the fragment, so these collapse into duplicates of the base URL.'
   );
 
@@ -239,7 +243,7 @@ export function validateSitemap(entries: SitemapEntry[]): ValidationReport {
     'warning',
     'changefreq contradicts the entry lastmod',
     staleFrequent,
-    `${staleFrequent.count} URLs claim they change hourly or daily but were last modified over 90 days ago.`,
+    `${count(staleFrequent.count, 'URL claims it changes', 'URLs claim they change')} hourly or daily but ${staleFrequent.count === 1 ? 'was' : 'were'} last modified over 90 days ago.`,
     'A frequency the file itself contradicts is worse than none. It is one of the reasons Google stopped trusting changefreq, and it costs crawl budget on pages that have not moved.'
   );
 
@@ -248,7 +252,7 @@ export function validateSitemap(entries: SitemapEntry[]): ValidationReport {
     'error',
     'hreflang declared in one direction only',
     oneWayHreflang,
-    `${oneWayHreflang.count} hreflang pairs are not reciprocal.`,
+    `${count(oneWayHreflang.count, 'hreflang pair is', 'hreflang pairs are')} not reciprocal.`,
     'hreflang only works when both pages name each other. Where the return link is missing, search engines discard the annotation entirely, so the alternate is not just weakened, it is ignored.'
   );
 
@@ -257,7 +261,7 @@ export function validateSitemap(entries: SitemapEntry[]): ValidationReport {
     'info',
     'Uppercase characters in the hostname',
     uppercaseHost,
-    `${uppercaseHost.count} URLs have uppercase letters in the host.`,
+    `${count(uppercaseHost.count, 'URL has', 'URLs have')} uppercase letters in the host.`,
     'Hostnames are case-insensitive, but some tooling treats these as distinct URLs.'
   );
 
@@ -286,7 +290,8 @@ export function validateSitemap(entries: SitemapEntry[]): ValidationReport {
     });
   }
 
-  if (priorityUsed > 0 && distinctPriorities.size === 1) {
+  // One URL with a priority is not "every URL has the same priority".
+  if (priorityUsed > 1 && distinctPriorities.size === 1) {
     findings.push({
       id: 'uniform-priority',
       severity: 'info',

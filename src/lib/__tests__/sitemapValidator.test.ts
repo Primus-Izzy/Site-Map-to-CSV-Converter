@@ -279,3 +279,20 @@ describe('checks that must read the original URL string', () => {
     expect(finding?.samples).toEqual(['https://example.com/same']);
   });
 });
+
+describe('report wording', () => {
+  it('uses the singular for one and the plural for several', () => {
+    // Regression: the report read "1 entries are not absolute URLs".
+    expect(find([{ loc: '/one' }], 'not-absolute')?.detail).toBe('1 entry is not an absolute URL.');
+    expect(find([{ loc: '/one' }, { loc: '/two' }], 'not-absolute')?.detail).toBe(
+      '2 entries are not absolute URLs.'
+    );
+    expect(
+      find([{ loc: 'https://example.com/a' }, { loc: 'https://example.com/a' }], 'duplicate-url')?.detail
+    ).toBe('1 entry repeats a URL listed earlier in the file.');
+  });
+
+  it('does not call a single priority uniform', () => {
+    expect(find([{ loc: 'https://example.com/', priority: 0.5 }], 'uniform-priority')).toBeUndefined();
+  });
+});
